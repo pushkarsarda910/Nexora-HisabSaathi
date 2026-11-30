@@ -16,7 +16,7 @@ Authored source lines, excluding `node_modules` and `package-lock.json`:
 | JavaScript (`server/`, `public/js/`, `tests/`) | 16 | 6,965 |
 | HTML | 1 | 426 |
 | CSS | 1 | 833 |
-| Markdown (README + two audit docs) | 3 | 234 |
+| Markdown (README + tech summary) | 2 | 234 |
 | Dockerfile + docker-compose.yml | 2 | 46 |
 | JSON / manifest / SVG / dotfiles | 6 | 91 |
 | **Total** | **29** | **8,595** |
@@ -98,7 +98,6 @@ signup/login/logout, wrong-password rejection, scrypt hashes, two-user isolation
 # no .env, no keys needed
 docker compose up --build
 # open http://localhost:3000
-# if another app has cached http://localhost:3000, use http://localhost:3001
 
 npm install     # local development only
 npm test

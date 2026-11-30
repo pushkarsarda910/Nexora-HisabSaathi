@@ -12,7 +12,6 @@ docker compose up --build
 
 Open **http://localhost:3000**. No `.env`, API key or secret is required.
 
-- `http://localhost:3001` is also published as an alternative origin if another app has a cached service worker on port 3000.
 - Data lives in the named Docker volume `hisab-data` and survives restarts.
 - Stop with `docker compose down`. Delete data with `docker compose down -v`.
 
@@ -105,5 +104,4 @@ docker-compose.yml
 .env.example
 README.md
 TECH_SUMMARY.md
-SUBMISSION_CHECK.md
 ```
