@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f1e6" />
+  <meta name="description" content="HisabSaathi — voice-first bookkeeping for small Indian shops. Sales, udhaar, payments and expenses in English, Hindi and Marathi." />
+  <title>HisabSaathi — Bolke hisab rakho</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 1 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.5 8.5-7 8.5 7"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="i-ask" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1.4-4.7a8.5 8.5 0 1 1 15.6-4.3Z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20.5v-1.7a3.8 3.8 0 0 0-3.8-3.8H7.3a3.8 3.8 0 0 0-3.8 3.8v1.7"/><circle cx="9.8" cy="7.5" r="3.5"/><path d="M20.5 20.5v-1.7a3.8 3.8 0 0 0-2.8-3.7M15.5 4.2a3.5 3.5 0 0 1 0 6.7"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20.5V4"/><path d="M4 20.5h16"/><path d="M7.5 16.5v-4M12 16.5V8M16.5 16.5v-6.5"/></symbol>
+    <symbol id="i-sale" viewBox="0 0 24 24"><path d="M12 19.5v-15M6.5 10 12 4.5 17.5 10"/></symbol>
+    <symbol id="i-payment" viewBox="0 0 24 24"><path d="M12 4.5v15M6.5 14 12 19.5 17.5 14"/></symbol>
+    <symbol id="i-credit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-expense" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z"/><path d="M9 8h6M9 12h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.3 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.3-3.5-8.5S9.7 5.9 12 3.5Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m3.5 11.5 17-7-6.5 16-2.5-7-8-2Z"/><path d="m11.5 13.5 4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5V17M12 7.5v.2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h12A1.5 1.5 0 0 1 20 6.5v11A1.5 1.5 0 0 1 18.5 19h-12A2.5 2.5 0 0 1 4 16.5v-9Z"/><path d="M4 8h16M16 13.5h1.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 7.5 3 3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+    <symbol id="i-books" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10.5h5"/></symbol>
+  </svg>
+
+  <div id="boot" class="boot">
+    <div class="brand-mark big-mark"><svg><use href="#i-books"></use></svg></div>
+    <p class="boot-name">HisabSaathi</p>
+    <p class="boot-text" data-i18n="loading">Loading…</p>
+  </div>
+
+  <!-- ============ LANGUAGE ============ -->
+  <section id="screen-language" class="screen language-screen" hidden>
+    <div class="language-wrap">
+      <div class="brand-lockup">
+        <div class="brand-mark"><svg><use href="#i-books"></use></svg></div>
+        <span>HisabSaathi</span>
+      </div>
+      <div class="language-illustration" aria-hidden="true">
+        <span class="coin c1">₹</span>
+        <span class="coin c2">₹</span>
+        <span class="coin c3">₹</span>
+        <div class="ledger-lines"></div>
+      </div>
+      <h1 data-i18n="chooseLanguage">Choose your language</h1>
+      <p class="screen-sub" data-i18n="languageSub">You can change this anytime.</p>
+      <div class="lang-grid big">
+        <button class="lang-card" data-lang="en">
+          <span class="lang-native">English</span>
+          <span class="lang-english">English</span>
+          <svg class="lang-arrow"><use href="#i-chevron"></use></svg>
+        </button>
+        <button class="lang-card" data-lang="hi">
+          <span class="lang-native">हिंदी</span>
+          <span class="lang-english">Hindi</span>
+          <svg class="lang-arrow"><use href="#i-chevron"></use></svg>
+        </button>
+        <button class="lang-card" data-lang="mr">
+          <span class="lang-native">मराठी</span>
+          <span class="lang-english">Marathi</span>
+          <svg class="lang-arrow"><use href="#i-chevron"></use></svg>
+        </button>
+      </div>
+      <p class="tiny-note" data-i18n="languageNote">Voice works best in the language you choose.</p>
+    </div>
+  </section>
+
+  <!-- ============ AUTH ============ -->
+  <section id="screen-auth" class="screen auth-screen" hidden>
+    <div class="auth-wrap">
+      <button id="auth-lang-btn" class="chip floating-lang" type="button">
+        <svg><use href="#i-globe"></use></svg><span id="auth-lang-label">English</span>
+      </button>
+      <div class="brand-lockup">
+        <div class="brand-mark"><svg><use href="#i-books"></use></svg></div>
+        <span>HisabSaathi</span>
+      </div>
+      <h1 id="auth-title" data-i18n="welcomeBack">Welcome back</h1>
+      <p class="screen-sub" id="auth-sub" data-i18n="loginSub">Your shop's hisab, in your voice.</p>
+
+      <div class="segmented auth-tabs" role="tablist">
+        <button id="tab-login" type="button" data-auth-tab="login" class="active" data-i18n="login">Log in</button>
+        <button id="tab-signup" type="button" data-auth-tab="signup" data-i18n="signup">Sign up</button>
+      </div>
+
+      <form id="auth-form" novalidate>
+        <label class="field">
+          <span data-i18n="username">Username</span>
+          <input id="auth-username" name="username" autocomplete="username" inputmode="text" maxlength="32" required />
+        </label>
+        <label class="field">
+          <span data-i18n="password">Password</span>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="200" required />
+        </label>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+        <button id="auth-submit" class="btn primary big" type="submit" data-i18n="login">Log in</button>
+      </form>
+
+      <p class="auth-switch">
+        <span id="auth-switch-text" data-i18n="noAccount">New here?</span>
+        <button id="auth-switch" class="link-btn" type="button" data-i18n="signup">Sign up</button>
+      </p>
+      <p class="demo-note" id="auth-engine-note"></p>
+      <p class="tiny-note" data-i18n="authPrivacy">Your books are private to your login.</p>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div id="screen-app" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-lockup small">
+          <div class="brand-mark"><svg><use href="#i-books"></use></svg></div>
+          <span>HisabSaathi</span>
+        </div>
+        <div class="top-actions">
+          <button id="lang-chip" class="chip" type="button">
+            <svg><use href="#i-globe"></use></svg><span id="lang-chip-label">EN</span>
+          </button>
+          <button id="settings-btn" class="avatar-btn" type="button" aria-label="Settings">
+            <span id="avatar-initial">H</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- HOME -->
+      <section id="view-home" class="view" data-view="home">
+        <div class="greeting">
+          <div>
+            <p id="greeting-text" class="eyebrow">Namaste</p>
+            <h1 id="home-date" class="date-title"></h1>
+          </div>
+        </div>
+        <div id="home-engine" class="engine-pill"></div>
+        <div id="home-demo-banner" class="demo-banner" data-i18n="demoDataOn" hidden>Demo data is on</div>
+
+        <div class="mic-stage">
+          <div class="mic-aura" aria-hidden="true"></div>
+          <button id="mic-btn" class="mic-btn" type="button" data-i18n-aria="tapAndSpeak">
+            <svg><use href="#i-mic"></use></svg>
+          </button>
+          <span class="mic-caption" data-i18n="tapAndSpeak">Tap and speak</span>
+          <button id="type-link" class="type-link" type="button" data-i18n="orType">or type</button>
+        </div>
+
+        <div class="stats-grid">
+          <button class="stat-card sales" type="button" data-go="reports" data-range="today">
+            <span class="stat-top"><span class="stat-icon"><svg><use href="#i-sale"></use></svg></span><span class="stat-label" data-i18n="todaysSales">Today's sales</span></span>
+            <strong id="stat-sales">₹0</strong>
+            <span id="stat-sales-sub" class="stat-sub"></span>
+          </button>
+          <button class="stat-card outstanding" type="button" data-go="customers">
+            <span class="stat-top"><span class="stat-icon"><svg><use href="#i-credit"></use></svg></span><span class="stat-label" data-i18n="udhaarToCollect">Udhaar to collect</span></span>
+            <strong id="stat-outstanding">₹0</strong>
+            <span id="stat-outstanding-sub" class="stat-sub"></span>
+          </button>
+          <button class="stat-card expenses" type="button" data-go="reports" data-range="today">
+            <span class="stat-top"><span class="stat-icon"><svg><use href="#i-expense"></use></svg></span><span class="stat-label" data-i18n="todaysExpenses">Today's expenses</span></span>
+            <strong id="stat-expenses">₹0</strong>
+            <span id="stat-expenses-sub" class="stat-sub"></span>
+          </button>
+        </div>
+
+        <p class="cash-note"><svg><use href="#i-info"></use></svg><span data-i18n="salesCashNote">Sales and cash received are always kept separate.</span></p>
+
+        <div class="section-head">
+          <h2 data-i18n="recentActivity">Recent activity</h2>
+          <button id="view-all" class="link-btn" type="button" data-i18n="viewAll">View all</button>
+        </div>
+        <div id="recent-list" class="entry-list"></div>
+      </section>
+
+      <!-- ASK -->
+      <section id="view-ask" class="view" data-view="ask" hidden>
+        <div class="view-head">
+          <div>
+            <h1 data-i18n="askTitle">Ask your books</h1>
+            <p data-i18n="askSub">Simple answers from the entries you saved.</p>
+          </div>
+          <div id="ask-engine" class="engine-pill"></div>
+        </div>
+        <div id="ask-chat" class="chat" aria-live="polite"></div>
+        <div id="ask-examples" class="chips"></div>
+        <form id="ask-form" class="ask-bar">
+          <label class="sr-only" for="ask-input" data-i18n="askPlaceholder">Ask about sales, udhaar or expenses</label>
+          <button id="ask-mic-btn" class="ask-mic-btn" type="button" data-i18n-aria="askMic"><svg><use href="#i-mic"></use></svg></button>
+          <input id="ask-input" maxlength="300" autocomplete="off" data-i18n-placeholder="askPlaceholder" />
+          <button class="send-btn" type="submit" data-i18n-aria="askSend"><svg><use href="#i-send"></use></svg></button>
+        </form>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section id="view-customers" class="view" data-view="customers" hidden>
+        <div class="view-head">
+          <div>
+            <h1 data-i18n="customersTitle">Customers</h1>
+            <p data-i18n="customersSub">Who owes you, and how much.</p>
+          </div>
+        </div>
+        <div class="outstanding-banner">
+          <span class="banner-icon"><svg><use href="#i-wallet"></use></svg></span>
+          <div>
+            <span class="banner-label" data-i18n="totalOutstanding">Total udhaar to collect</span>
+            <strong id="customers-total">₹0</strong>
+            <span id="customers-count" class="banner-sub"></span>
+          </div>
+        </div>
+        <div class="search-box">
+          <svg><use href="#i-search"></use></svg>
+          <input id="customer-search" autocomplete="off" data-i18n-placeholder="searchCustomers" />
+        </div>
+        <div id="customers-list" class="customer-list"></div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="view-reports" class="view" data-view="reports" hidden>
+        <div class="view-head">
+          <div>
+            <h1 data-i18n="reportsTitle">Reports</h1>
+            <p data-i18n="reportsSub">A clear picture of your shop's money.</p>
+          </div>
+        </div>
+        <div class="segmented range-tabs" id="range-tabs">
+          <button type="button" data-range="today" class="active" data-i18n="today">Today</button>
+          <button type="button" data-range="week" data-i18n="thisWeek">This week</button>
+          <button type="button" data-range="month" data-i18n="thisMonth">This month</button>
+        </div>
+        <div id="report-summary" class="report-grid"></div>
+        <p class="cash-note"><svg><use href="#i-info"></use></svg><span data-i18n="salesCashNote">Sales and cash received are always kept separate.</span></p>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="dailyTrend">Sales &amp; expenses</h3><span id="trend-range" class="card-sub"></span></div>
+          <div id="trend-chart" class="trend-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="expenseBreakdown">Expense breakdown</h3></div>
+          <div id="expense-donut" class="expense-donut"></div>
+          <div id="expense-breakdown" class="breakdown"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="topOutstanding">Udhaar to collect</h3><button id="report-customers-link" class="link-btn" type="button" data-i18n="viewAll">View all</button></div>
+          <div id="report-outstanding-list" class="mini-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="entriesInRange">Entries</h3></div>
+          <div id="report-entries" class="entry-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="exportTitle">Download report</h3></div>
+          <div class="segmented export-format" id="export-format">
+            <button type="button" data-export-format="xlsx" class="active">Excel (.xlsx)</button>
+            <button type="button" data-export-format="csv">CSV</button>
+          </div>
+          <div class="export-grid">
+            <a id="export-sales" class="btn secondary" href="#" download><span data-i18n="downloadSales">Sales CSV</span></a>
+            <a id="export-udhaar" class="btn secondary" href="#" download><span data-i18n="downloadUdhaar">Udhaar CSV</span></a>
+            <a id="export-all" class="btn primary" href="#" download><span data-i18n="downloadAll">Everything CSV</span></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" data-tab="home" class="active"><svg><use href="#i-home"></use></svg><span data-i18n="home">Home</span></button>
+      <button type="button" data-tab="ask"><svg><use href="#i-ask"></use></svg><span data-i18n="ask">Ask</span></button>
+      <button type="button" data-tab="customers"><svg><use href="#i-users"></use></svg><span data-i18n="customers">Customers</span></button>
+      <button type="button" data-tab="reports"><svg><use href="#i-chart"></use></svg><span data-i18n="reports">Reports</span></button>
+    </nav>
+  </div>
+
+  <!-- ============ ENTRY SHEET ============ -->
+  <div id="entry-overlay" class="overlay" hidden>
+    <div class="sheet entry-sheet" role="dialog" aria-modal="true" aria-labelledby="entry-sheet-title">
+      <div class="sheet-head">
+        <button id="entry-close" class="icon-btn" type="button" data-i18n-aria="close"><svg><use href="#i-close"></use></svg></button>
+        <span id="entry-sheet-title">New entry</span>
+        <span id="entry-engine" class="engine-pill compact"></span>
+      </div>
+
+      <div id="stage-voice" class="stage voice-stage" hidden>
+        <div class="voice-top">
+          <p id="voice-status" class="voice-status"></p>
+          <p id="voice-auto-lang" class="voice-auto-lang"></p>
+        </div>
+        <p id="voice-lang-hint" class="voice-lang-hint" data-i18n="voiceAutoHint"></p>
+        <div id="voice-orb" class="voice-orb" aria-hidden="true">
+          <span class="orb-ring r1"></span><span class="orb-ring r2"></span><span class="orb-ring r3"></span>
+          <span class="wave">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </span>
+        </div>
+        <p id="voice-transcript" class="voice-transcript" aria-live="polite"></p>
+        <p id="voice-hint" class="voice-hint"></p>
+        <button id="voice-stop" class="btn primary big" type="button"></button>
+        <button id="voice-type-instead" class="link-btn" type="button" data-i18n="typeInstead">Type instead</button>
+
+        <div class="dictation-box">
+          <button id="dictation-label" class="dictation-label" type="button" data-i18n="dictationLabel">Using a dictation tool like Wispr Flow? Tap here and speak.</button>
+          <p id="speech-engine" class="speech-engine" data-i18n="speechEngine">Speech engine: browser</p>
+          <button id="wispr-help-btn" class="link-btn" type="button" data-i18n="wisprHelpToggle">How to use Wispr Flow?</button>
+          <p id="wispr-help" class="wispr-help" data-i18n="wisprHelpSteps" hidden></p>
+          <textarea id="dictation-input" class="dictation-input" rows="5" maxlength="2000" data-i18n-placeholder="dictationPlaceholder"></textarea>
+          <button id="dictation-send" class="btn primary big" type="button" data-i18n="send">Send</button>
+        </div>
+      </div>
+
+      <div id="stage-text" class="stage text-stage" hidden>
+        <div id="text-error" class="notice error" hidden></div>
+        <label class="sr-only" for="text-input" data-i18n="typeTitle">Type your entry</label>
+        <textarea id="text-input" rows="5" maxlength="2000"></textarea>
+        <div id="text-examples" class="example-box"></div>
+        <button id="text-submit" class="btn primary big" type="button" data-i18n="understand">Understand</button>
+        <button id="text-back" class="link-btn" type="button" data-i18n="back">Back</button>
+      </div>
+
+      <div id="stage-loading" class="stage loading-stage" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p data-i18n="processing">Understanding your entry…</p>
+      </div>
+
+      <div id="stage-review" class="stage review-stage" hidden>
+        <div class="review-heading">
+          <h2 data-i18n="understoodTitle">Here's what I understood</h2>
+          <p data-i18n="understoodSub">Check every line. Nothing is saved until you tap Save.</p>
+          <button id="review-transcript" class="link-btn" type="button" data-i18n="editTranscript">Edit what I heard</button>
+        </div>
+        <div id="questions" class="questions"></div>
+        <div id="review-rows" class="review-rows"></div>
+        <p class="cash-note"><svg><use href="#i-info"></use></svg><span data-i18n="salesCashNote">Sales and cash received are always kept separate.</span></p>
+        <div class="review-actions">
+          <button id="review-save" class="btn primary big" type="button" data-i18n="saveEntries">Save entries</button>
+          <button id="review-edit" class="btn secondary" type="button" data-i18n="editEntries">Edit</button>
+        </div>
+        <p id="review-hint" class="form-error" hidden></p>
+        <button id="review-cancel" class="link-btn" type="button" data-i18n="cancel">Cancel</button>
+      </div>
+
+      <div id="stage-success" class="stage success-stage" hidden>
+        <div class="success-mark"><svg><use href="#i-check"></use></svg></div>
+        <h2 data-i18n="saveSuccess">Saved to your books</h2>
+        <p id="success-summary"></p>
+        <div id="success-list" class="success-list"></div>
+        <div id="success-remaining" class="success-remaining"></div>
+        <button id="success-undo" class="btn secondary big" type="button" hidden>Undo</button>
+        <button id="success-home" class="btn primary big" type="button" data-i18n="backHome">Back home</button>
+        <button id="success-again" class="btn secondary big" type="button" data-i18n="recordAnother">Record another</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="settings-overlay" class="overlay" hidden>
+    <div class="sheet settings-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <button id="settings-close" class="icon-btn" type="button" data-i18n-aria="close"><svg><use href="#i-close"></use></svg></button>
+        <span data-i18n="settings">Settings</span>
+        <span></span>
+      </div>
+      <div class="settings-body">
+        <div class="profile-card">
+          <div id="settings-avatar" class="profile-avatar">H</div>
+          <div class="profile-info">
+            <strong id="settings-username"></strong>
+            <span id="settings-engine"></span>
+          </div>
+        </div>
+        <div id="settings-demo-banner" class="demo-banner" data-i18n="demoDataOn" hidden>Demo data is on</div>
+        <div class="setting-block">
+          <h3 data-i18n="language">Language</h3>
+          <div class="lang-grid small">
+            <button type="button" class="lang-card" data-set-lang="en"><span class="lang-native">English</span></button>
+            <button type="button" class="lang-card" data-set-lang="hi"><span class="lang-native">हिंदी</span></button>
+            <button type="button" class="lang-card" data-set-lang="mr"><span class="lang-native">मराठी</span></button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <h3 data-i18n="about">About</h3>
+          <p class="about-text" data-i18n="aboutText">HisabSaathi is a voice-first bookkeeping helper for small shops. It records sales, payments, customer udhaar and expenses — never inventory.</p>
+          <p class="tiny-note" id="settings-version"></p>
+        </div>
+        <div class="demo-actions">
+          <button id="load-demo" class="btn secondary" type="button" data-i18n="loadDemoData">Load demo data</button>
+          <button id="remove-demo" class="btn danger" type="button" data-i18n="removeDemoData" hidden>Remove demo data</button>
+        </div>
+        <button id="logout-btn" class="btn danger" type="button" data-i18n="logout">Log out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ CUSTOMER DETAIL ============ -->
+  <div id="customer-overlay" class="overlay" hidden>
+    <div class="sheet customer-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <button id="customer-close" class="icon-btn" type="button" data-i18n-aria="close"><svg><use href="#i-close"></use></svg></button>
+        <span id="customer-title"></span>
+        <span></span>
+      </div>
+      <div id="customer-body" class="customer-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ EDIT ENTRY ============ -->
+  <div id="edit-overlay" class="overlay" hidden>
+    <div class="sheet edit-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <button id="edit-close" class="icon-btn" type="button" data-i18n-aria="close"><svg><use href="#i-close"></use></svg></button>
+        <span data-i18n="editEntryTitle">Edit entry</span>
+        <span></span>
+      </div>
+      <div class="edit-body">
+        <form id="edit-form" novalidate>
+          <label class="field"><span data-i18n="amount">Amount</span>
+            <input id="edit-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+          </label>
+          <label class="field" id="edit-customer-field"><span data-i18n="customer">Customer</span>
+            <input id="edit-customer" type="text" maxlength="80" />
+          </label>
+          <label class="field" id="edit-category-field"><span data-i18n="category">Category</span>
+            <select id="edit-category" class="review-select"></select>
+          </label>
+          <label class="field"><span data-i18n="dateLabel">Date</span>
+            <input id="edit-date" type="date" required />
+          </label>
+          <label class="field"><span data-i18n="note">Note</span>
+            <textarea id="edit-note" rows="3" maxlength="500"></textarea>
+          </label>
+          <p id="edit-error" class="form-error" role="alert" hidden></p>
+          <button id="edit-save" class="btn primary big" type="submit" data-i18n="save">Save</button>
+          <button id="edit-cancel" class="btn secondary big" type="button" data-i18n="cancel">Cancel</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

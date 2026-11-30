@@ -1,0 +1,24 @@
+services:
+  hisabsaathi:
+    build: .
+    image: hisabsaathi:local
+    container_name: hisabsaathi
+    ports:
+      - 3000:3000
+      # Alternative origin for browsers with a stale service worker on :3000.
+      - 3001:3000
+    environment:
+      PORT: 3000
+      DB_PATH: /app/data/hisab.db
+      # All optional. Empty values mean the built-in parser and built-in Ask answers are used.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - hisab-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  hisab-data:
