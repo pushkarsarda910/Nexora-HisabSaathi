@@ -2034,8 +2034,9 @@ async function logout() {
 /* ------------------------------------------------------------------ */
 
 function showStage(name) {
-  ['voice', 'text', 'loading', 'review', 'bill', 'success'].forEach((stage) => {
-    $(`#stage-${stage}`).hidden = stage !== name;
+  ['voice', 'text', 'loading', 'review', 'success'].forEach((stage) => {
+    const el = $(`#stage-${stage}`);
+    if (el) el.hidden = stage !== name;
   });
   const stageEl = $(`#stage-${name}`);
   if (stageEl) stageEl.scrollTop = 0;
