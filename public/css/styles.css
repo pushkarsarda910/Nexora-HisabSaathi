@@ -865,3 +865,240 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------------- Billing & Shop Profile ---------------- */
+.entry-mode-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 4px;
+}
+
+.mode-pill {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d8d4cb);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-pill.active {
+  background: var(--accent, #1f6f50);
+  color: #fff;
+  border-color: var(--accent, #1f6f50);
+}
+
+.shop-profile-form {
+  display: grid;
+  gap: 10px;
+}
+
+.shop-profile-form .field-label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shop-profile-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d8d4cb);
+  font: inherit;
+  font-size: 15px;
+}
+
+.bill-profile-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px solid #f0d59b;
+  font-size: 13px;
+}
+
+.bill-card {
+  background: #fff;
+  border: 1px solid var(--border, #d8d4cb);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.bill-card-header {
+  text-align: center;
+  border-bottom: 1px dashed #ccc;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.bill-card-header strong {
+  display: block;
+  font-size: 17px;
+}
+
+.bill-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.bill-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.bill-items-table th,
+.bill-items-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+.bill-items-table th:last-child,
+.bill-items-table td:last-child {
+  text-align: right;
+}
+
+.bill-total-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 700;
+  padding-top: 8px;
+  border-top: 2px solid #222;
+}
+
+.bill-status-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bill-status-badge.paid {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.bill-status-badge.credit {
+  background: #fce8e6;
+  color: #c5221f;
+}
+
+.bill-card-footer {
+  text-align: center;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #ccc;
+  font-size: 13px;
+  color: #555;
+}
+
+.bill-actions {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.bill-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.past-bills-section {
+  border-top: 1px solid var(--border, #d8d4cb);
+  padding-top: 12px;
+  margin-top: 8px;
+}
+
+.past-bills-section h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.past-bills-list {
+  display: grid;
+  gap: 8px;
+}
+
+.past-bill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border, #d8d4cb);
+  border-radius: 10px;
+  background: #faf9f6;
+  font-size: 13px;
+}
+
+.past-bill-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media print {
+  @page {
+    size: A5 portrait;
+    margin: 10mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #bill-print-area,
+  #bill-print-area * {
+    visibility: visible !important;
+  }
+
+  #bill-print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 148mm;
+    max-width: 100%;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font-size: 16pt;
+    line-height: 1.5;
+    color: #000;
+    background: #fff;
+  }
+
+  #bill-print-area .bill-card-header strong {
+    font-size: 20pt;
+  }
+
+  #bill-print-area .bill-items-table {
+    font-size: 15pt;
+  }
+
+  #bill-print-area .bill-total-row {
+    font-size: 18pt;
+  }
+}

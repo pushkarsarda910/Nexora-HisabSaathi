@@ -4,6 +4,11 @@ import {
   t,
   kindLabel,
   categoryLabel,
+  spokenDraft,
+  spokenSaved,
+  spokenQuestion,
+  spokenAnswer,
+  reminderMessage,
   formatMoney,
   formatNumber,
   formatDate,
@@ -13,7 +18,7 @@ import {
   greetingKey,
 } from './i18n.js';
 import { voiceSupported, createRecognizer } from './voice.js';
-import { commandFromText } from './commands.mjs';
+import { commandFromText, isRelevantSpeech } from './commands.mjs';
 import { errorKeyFor } from './errors.mjs';
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -61,7 +66,7 @@ const state = {
   askRecognizer: null,
   askTranscript: '',
   toastTimer: null,
-  readBack: false,
+  readBack: true,
   entry: null,
   editEntry: null,
   undoIds: [],
@@ -106,6 +111,17 @@ function normalizeTranscript(text) {
 }
 
 const READ_BACK_KEY = 'hs_readback';
+const TTS_TIMEOUT_MS = 4500;
+const VOICE_LABEL_MS = 1600;
+
+const speech = {
+  token: 0,
+  audio: null,
+  url: null,
+  paused: [],
+  speaking: false,
+  labelTimer: null,
+};
 
 function readBackSupported() {
   return (
@@ -116,10 +132,11 @@ function readBackSupported() {
 }
 
 function loadReadBackSetting() {
+  // On by default: the assistant speaks unless the shopkeeper switched it off.
   try {
-    state.readBack = window.localStorage.getItem(READ_BACK_KEY) === '1';
+    state.readBack = window.localStorage.getItem(READ_BACK_KEY) !== '0';
   } catch {
-    state.readBack = false;
+    state.readBack = true;
   }
 }
 
@@ -132,31 +149,383 @@ function setReadBack(value) {
   }
   const toggle = $('#read-back-toggle');
   if (toggle) toggle.checked = state.readBack;
-  if (!state.readBack && readBackSupported()) window.speechSynthesis.cancel();
+  if (!state.readBack) stopSpeaking();
 }
 
-function speakText(text) {
-  if (!state.readBack || !readBackSupported() || !text) return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
-  const utterance = new window.SpeechSynthesisUtterance(String(text));
-  utterance.lang = LANG_INFO[state.lang].voice;
-  utterance.rate = 0.95;
-  synth.speak(utterance);
+/** Small floating label: which voice is speaking right now. */
+function voiceLabelEl() {
+  let el = document.getElementById('voice-mode-label');
+  if (el) return el;
+  el = document.createElement('p');
+  el.id = 'voice-mode-label';
+  el.className = 'speech-engine voice-mode-label';
+  el.style.cssText = [
+    'position:fixed',
+    'left:50%',
+    'bottom:86px',
+    'transform:translateX(-50%)',
+    'margin:0',
+    'padding:4px 10px',
+    'border-radius:999px',
+    'background:rgba(23,26,31,0.82)',
+    'color:#fff',
+    'font-size:12px',
+    'line-height:1.4',
+    'z-index:70',
+    'pointer-events:none',
+    'box-shadow:0 2px 8px rgba(0,0,0,0.25)',
+  ].join(';');
+  el.hidden = true;
+  document.body.appendChild(el);
+  return el;
 }
 
-function spokenSummary(saved) {
-  const parts = saved.map((entry) => {
-    let label = kindLabel(state.lang, entry.kind);
-    if (entry.partyName) label += ` ${entry.partyName}`;
-    else if (entry.kind === 'expense' && entry.category) {
-      label += ` ${categoryLabel(state.lang, entry.category)}`;
+function setVoiceLabel(kind) {
+  const el = voiceLabelEl();
+  if (speech.labelTimer) window.clearTimeout(speech.labelTimer);
+  speech.labelTimer = null;
+  if (!kind) {
+    speech.labelTimer = window.setTimeout(() => {
+      el.hidden = true;
+    }, VOICE_LABEL_MS);
+    return;
+  }
+  el.textContent = t(state.lang, kind === 'natural' ? 'voiceNatural' : 'voiceBrowser');
+  el.hidden = false;
+}
+
+const barge = { stream: null, context: null, source: null, frame: null };
+
+function stopBargeIn() {
+  if (barge.frame) {
+    try {
+      window.cancelAnimationFrame(barge.frame);
+    } catch {
+      // frame already gone
     }
-    return `${label} ${t(state.lang, 'spokenAmount', {
-      amount: formatNumber(entry.amount),
-    })}`;
+    barge.frame = null;
+  }
+  if (barge.source) {
+    try {
+      barge.source.disconnect();
+    } catch {
+      // already disconnected
+    }
+    barge.source = null;
+  }
+  if (barge.stream) {
+    for (const track of barge.stream.getTracks()) {
+      try {
+        track.stop();
+      } catch {
+        // already stopped
+      }
+    }
+    barge.stream = null;
+  }
+  if (barge.context) {
+    try {
+      barge.context.close();
+    } catch {
+      // already closed
+    }
+    barge.context = null;
+  }
+}
+
+/**
+ * While the assistant talks, listen only for a raised voice so the shopkeeper
+ * can talk over it. Echo cancellation keeps the assistant's own audio out.
+ */
+function startBargeIn() {
+  stopBargeIn();
+  const media = navigator.mediaDevices;
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (!media || typeof media.getUserMedia !== 'function' || !AudioContextCtor) return;
+
+  const token = speech.token;
+  media
+    .getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+    })
+    .then((stream) => {
+      if (!speech.speaking || token !== speech.token) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      barge.stream = stream;
+      const context = new AudioContextCtor();
+      barge.context = context;
+      if (context.state === 'suspended') {
+        context.resume().catch(() => {});
+      }
+      const source = context.createMediaStreamSource(stream);
+      barge.source = source;
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      let loudFrames = 0;
+
+      const tick = () => {
+        if (!speech.speaking || token !== speech.token) {
+          stopBargeIn();
+          return;
+        }
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
+        const rms = Math.sqrt(sum / samples.length);
+        loudFrames = rms > 0.16 ? loudFrames + 1 : Math.max(0, loudFrames - 1);
+        if (loudFrames >= 6) {
+          stopSpeaking();
+          return;
+        }
+        barge.frame = window.requestAnimationFrame(tick);
+      };
+      barge.frame = window.requestAnimationFrame(tick);
+    })
+    .catch(() => {
+      // Barge-in is optional; taps still stop the voice.
+    });
+}
+
+function stopAudioOnly() {
+  stopBargeIn();
+  if (speech.audio) {
+    try {
+      speech.audio.pause();
+    } catch {
+      // already stopped
+    }
+    speech.audio = null;
+  }
+  if (speech.url) {
+    try {
+      URL.revokeObjectURL(speech.url);
+    } catch {
+      // nothing to revoke
+    }
+    speech.url = null;
+  }
+  if (readBackSupported()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // nothing to cancel
+    }
+  }
+}
+
+/** Pause recognition while the assistant talks, so it never hears itself. */
+function pauseListening() {
+  speech.paused = [];
+  const candidates = [];
+  if (state.entry) candidates.push(state.entry.recognizer, state.entry.commandRecognizer);
+  candidates.push(state.askRecognizer);
+  for (const recognizer of candidates) {
+    if (recognizer && typeof recognizer.pause === 'function') {
+      try {
+        recognizer.pause();
+        speech.paused.push(recognizer);
+      } catch {
+        // recognizer was already stopped
+      }
+    }
+  }
+}
+
+function resumeListening() {
+  const paused = speech.paused;
+  speech.paused = [];
+  for (const recognizer of paused) {
+    if (recognizer && typeof recognizer.resume === 'function') {
+      try {
+        recognizer.resume();
+      } catch {
+        // recognizer was destroyed meanwhile
+      }
+    }
+  }
+}
+
+function finishSpeaking() {
+  speech.speaking = false;
+  stopAudioOnly();
+  resumeListening();
+  setVoiceLabel(null);
+}
+
+/** Called on any tap, key or new phrase: silence at once and listen again. */
+function stopSpeaking() {
+  speech.token += 1;
+  speech.speaking = false;
+  stopAudioOnly();
+  resumeListening();
+  setVoiceLabel(null);
+}
+
+function beginSpeaking() {
+  speech.token += 1;
+  speech.speaking = true;
+  stopAudioOnly();
+  pauseListening();
+  return speech.token;
+}
+
+function isSpeaking() {
+  return speech.speaking;
+}
+
+async function fetchNaturalSpeech(text, lang, token) {
+  const controller =
+    typeof window.AbortController === 'function' ? new window.AbortController() : null;
+  const timer = window.setTimeout(() => {
+    if (controller) controller.abort();
+  }, TTS_TIMEOUT_MS);
+  try {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, lang }),
+      signal: controller ? controller.signal : undefined,
+    });
+    if (!response.ok || !response.body) return null;
+    const blob = await response.blob();
+    if (!blob.size || token !== speech.token) return null;
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Natural server voice first, then the browser voice, then silence with the
+ * text left on screen. Playback starts as soon as the audio is available.
+ */
+async function speakText(text) {
+  if (!state.readBack || !text) return;
+  const phrase = String(text).replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!phrase) return;
+  const lang = state.lang;
+  const token = beginSpeaking();
+
+  const url = await fetchNaturalSpeech(phrase, lang, token);
+  if (token !== speech.token) {
+    if (url) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // nothing to revoke
+      }
+    }
+    return;
+  }
+  if (url && typeof window.Audio === 'function') {
+    playNaturalAudio(url, phrase, lang, token);
+    return;
+  }
+  browserSpeak(phrase, lang, token);
+}
+
+function playNaturalAudio(url, fallbackText, lang, token) {
+  const audio = new window.Audio(url);
+  speech.audio = audio;
+  speech.url = url;
+  let failed = false;
+
+  const fallback = () => {
+    if (failed) return;
+    failed = true;
+    stopAudioOnly();
+    if (token === speech.token) browserSpeak(fallbackText, lang, token);
+  };
+
+  audio.addEventListener('playing', () => {
+    if (token !== speech.token) return;
+    setVoiceLabel('natural');
+    startBargeIn();
   });
-  return [t(state.lang, 'savedSummary', { n: saved.length }), ...parts].join('. ');
+  audio.addEventListener('ended', () => {
+    if (token === speech.token) finishSpeaking();
+  });
+  audio.addEventListener('error', fallback);
+
+  try {
+    const started = audio.play();
+    if (started && typeof started.catch === 'function') started.catch(fallback);
+  } catch {
+    fallback();
+  }
+}
+
+function browserSpeak(text, lang, token) {
+  if (token !== speech.token || !readBackSupported()) {
+    finishSpeaking();
+    return;
+  }
+  const synth = window.speechSynthesis;
+  const targetLang = (LANG_INFO[lang] || LANG_INFO.en).voice;
+  const voices = synth.getVoices ? synth.getVoices() : [];
+  const prefix = targetLang.split('-')[0].toLowerCase();
+  const matchedVoice =
+    voices.find((voice) => voice.lang.toLowerCase() === targetLang.toLowerCase()) ||
+    voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix)) ||
+    null;
+
+  // No voice for this language: leave the words on screen, no error.
+  if (voices.length && !matchedVoice) {
+    finishSpeaking();
+    return;
+  }
+
+  const utterance = new window.SpeechSynthesisUtterance(String(text));
+  utterance.lang = targetLang;
+  if (matchedVoice) utterance.voice = matchedVoice;
+  utterance.rate = 0.98;
+
+  let done = false;
+  const settle = () => {
+    if (done) return;
+    done = true;
+    if (token === speech.token) finishSpeaking();
+  };
+  utterance.onstart = () => {
+    if (token !== speech.token) return;
+    setVoiceLabel('browser');
+    startBargeIn();
+  };
+  utterance.onend = settle;
+  utterance.onerror = settle;
+
+  synth.cancel();
+  window.setTimeout(() => {
+    if (token !== speech.token) return;
+    try {
+      synth.speak(utterance);
+    } catch {
+      settle();
+      return;
+    }
+    window.setTimeout(() => {
+      if (!done && token === speech.token && !synth.speaking && !synth.pending) settle();
+    }, 1500);
+  }, 40);
+}
+
+function speakDraft() {
+  const draft = state.entry && state.entry.draft;
+  if (!draft) return;
+  const blocking = (draft.questions || []).find((question) => question.blocking);
+  if (blocking) {
+    speakText(spokenQuestion(state.lang, blocking));
+    return;
+  }
+  if (!draft.entries.length) return;
+  speakText(spokenDraft(state.lang, draft.entries));
 }
 
 function isValidIsoDate(value) {
@@ -830,6 +1199,7 @@ async function submitAsk(text) {
   chat.appendChild(thinking);
   chat.scrollTop = chat.scrollHeight;
 
+  let spoken = '';
   try {
     const result = await api.ask(question, state.lang, localIsoDate());
     state.askMessages.push({
@@ -837,6 +1207,7 @@ async function submitAsk(text) {
       text: result.answer || t(state.lang, 'errorGeneric'),
       transactions: result.transactions || [],
     });
+    spoken = spokenAnswer(state.lang, result.answer || '');
   } catch (err) {
     if (handleSignedOut(err)) return;
     state.askMessages.push({ role: 'bot', text: t(state.lang, errorKeyFor(err)) });
@@ -844,6 +1215,7 @@ async function submitAsk(text) {
     thinking.remove();
     state.askBusy = false;
     renderAsk();
+    if (spoken) speakText(spoken);
   }
 }
 
@@ -960,7 +1332,7 @@ function renderCustomers() {
         </span>
         <span class="customer-balance${settled ? ' settled' : ''}">
           <strong>${escapeHtml(formatMoney(c.outstanding || 0))}</strong>
-          <span>${escapeHtml(t(state.lang, settled ? 'settled' : 'owes'))}</span>
+          <span>${escapeHtml(t(state.lang, c.overLimit ? 'overLimitBadge' : (settled ? 'settled' : 'owes')))}</span>
         </span>
       </button>`;
     })
@@ -1016,6 +1388,7 @@ function renderCustomer(customer) {
   state.currentCustomer = customer;
   $('#customer-title').textContent = customer.name;
   const settled = (customer.outstanding || 0) <= 0;
+  const owes = Number(customer.outstanding) > 0;
   const entriesHtml = (customer.entries || []).length
     ? `<div class="entry-list">${customer.entries.map(entryRow).join('')}</div>`
     : `<div class="empty-state"><p>${escapeHtml(t(state.lang, 'noCustomerEntries'))}</p></div>`;
@@ -1034,6 +1407,18 @@ function renderCustomer(customer) {
           formatMoney(customer.paid || 0)
         )}</strong></div>
       </div>
+      ${
+        owes
+          ? `<div class="reminder-actions">
+        <button type="button" class="btn primary" id="send-reminder">${escapeHtml(
+          t(state.lang, 'sendReminder')
+        )}</button>
+        <button type="button" class="btn ghost" id="copy-reminder">${escapeHtml(
+          t(state.lang, 'copyMessage')
+        )}</button>
+      </div>`
+          : ''
+      }
     </div>
     <h3 class="customer-section-title">${escapeHtml(t(state.lang, 'recordPayment'))}</h3>
     <form id="payment-form" class="payment-form">
@@ -1047,7 +1432,45 @@ function renderCustomer(customer) {
     </form>
     <h3 class="customer-section-title">${escapeHtml(t(state.lang, 'customerLedger'))}</h3>
     ${entriesHtml}
+    <h3 class="customer-section-title">${escapeHtml(t(state.lang, 'creditLimit'))}</h3>
+    <div class="payment-form">
+      <label>${escapeHtml(t(state.lang, 'creditLimit'))}
+        <input id="customer-limit-input" class="payment-input" type="number" min="0" step="1" inputmode="decimal" value="${
+          customer.creditLimit ? escapeHtml(String(customer.creditLimit)) : ''
+        }" placeholder="5000" />
+      </label>
+      <button id="customer-limit-save" class="btn secondary" type="button">${escapeHtml(t(state.lang, 'setCreditLimit'))}</button>
+    </div>
+    <div style="margin-top: 16px;">
+      <button id="delete-customer-btn" class="btn danger" type="button" style="width:100%;">${escapeHtml(
+        t(state.lang, 'deleteCustomer')
+      )}</button>
+    </div>
   `;
+
+  $('#customer-limit-save').addEventListener('click', async () => {
+    const raw = $('#customer-limit-input').value;
+    try {
+      await api.setCustomerLimit(id, raw === '' ? null : Number(raw));
+      toast(t(state.lang, 'creditLimitSaved'));
+      loadCustomers().catch(() => {});
+    } catch (err) {
+      if (!handleSignedOut(err)) toast(t(state.lang, 'errorGeneric'));
+    }
+  });
+
+  $('#delete-customer-btn').addEventListener('click', async () => {
+    if (!window.confirm(t(state.lang, 'confirmDeleteCustomer'))) return;
+    try {
+      await api.deleteCustomer(id);
+      toast(t(state.lang, 'customerDeleted'));
+      closeOverlay($('#customer-overlay'));
+      loadCustomers().catch(() => {});
+      loadHome().catch(() => {});
+    } catch (err) {
+      if (!handleSignedOut(err)) toast(t(state.lang, 'errorGeneric'));
+    }
+  });
 }
 
 async function submitPayment(event) {
@@ -1079,6 +1502,49 @@ async function submitPayment(event) {
     const again = $('#payment-form button[type="submit"]');
     if (again) again.disabled = false;
   }
+}
+
+function reminderTextFor(customer) {
+  return reminderMessage(state.lang, customer.name, customer.outstanding);
+}
+
+/** Opens WhatsApp in a new tab with the message; the owner picks the contact. */
+function sendReminder() {
+  const customer = state.currentCustomer;
+  if (!customer || !(Number(customer.outstanding) > 0)) return;
+  const url = `https://wa.me/?text=${encodeURIComponent(reminderTextFor(customer))}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function copyReminder() {
+  const customer = state.currentCustomer;
+  if (!customer || !(Number(customer.outstanding) > 0)) return;
+  const message = reminderTextFor(customer);
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(message);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const area = document.createElement('textarea');
+      area.value = message;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      document.body.appendChild(area);
+      area.select();
+      copied = document.execCommand('copy');
+      area.remove();
+    } catch {
+      copied = false;
+    }
+  }
+  toast(t(state.lang, copied ? 'messageCopied' : 'copyFailed'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1497,13 +1963,14 @@ function renderSettings() {
   });
   const readBackBlock = $('#read-back-block');
   const readBackToggle = $('#read-back-toggle');
-  if (readBackBlock) readBackBlock.hidden = !readBackSupported();
+  if (readBackBlock) readBackBlock.hidden = false;
   if (readBackToggle) readBackToggle.checked = state.readBack;
   renderLangSelections();
 }
 
 function openSettings() {
   renderSettings();
+  loadShopProfileIntoSettings();
   overlayOpen($('#settings-overlay'));
   $('#settings-close').focus();
 }
@@ -1567,7 +2034,7 @@ async function logout() {
 /* ------------------------------------------------------------------ */
 
 function showStage(name) {
-  ['voice', 'text', 'loading', 'review', 'success'].forEach((stage) => {
+  ['voice', 'text', 'loading', 'review', 'bill', 'success'].forEach((stage) => {
     $(`#stage-${stage}`).hidden = stage !== name;
   });
   const stageEl = $(`#stage-${name}`);
@@ -1619,7 +2086,7 @@ function openEntry(mode = 'voice') {
 function closeEntry() {
   stopUndoTimer();
   stopReviewCommand();
-  if (readBackSupported()) window.speechSynthesis.cancel();
+  stopSpeaking();
   if (!state.entry) return;
   if (state.entry.recognizer) {
     state.entry.recognizer.destroy();
@@ -1677,6 +2144,7 @@ function renderTranscript(finalText, interimText) {
 
 function startListening() {
   if (!state.entry || !voiceSupported()) return;
+  stopReviewCommand();
   if (state.entry.recognizer) state.entry.recognizer.destroy();
 
   state.entry.stage = 'voice';
@@ -1716,6 +2184,11 @@ function handleVoiceEnd(text, reason) {
   }
   const clean = String(text || '').trim();
   if (clean) {
+    if (!isRelevantSpeech(clean)) {
+      $('#voice-status').textContent = t(state.lang, 'voiceNoSpeech');
+      $('#voice-hint').textContent = t(state.lang, 'voiceStartHint');
+      return;
+    }
     state.entry.text = clean;
     state.entry.source = 'voice';
     parseEntry(clean, state.entry.voiceLang);
@@ -1741,6 +2214,7 @@ function stopReviewCommand() {
   recognizer.destroy();
   const button = $('#review-mic');
   if (button) {
+    button.hidden = false;
     button.classList.remove('listening');
     button.textContent = t(state.lang, 'speakCommands');
   }
@@ -1761,23 +2235,52 @@ function startReviewCommand() {
 
   const button = $('#review-mic');
   const status = $('#review-mic-status');
-  button.classList.add('listening');
-  button.textContent = t(state.lang, 'tapToStop');
-  status.hidden = false;
-  status.textContent = t(state.lang, 'commandListening');
+  if (button) button.hidden = true;
+  if (status) {
+    status.hidden = false;
+    status.textContent = t(state.lang, 'commandListening');
+  }
+
+  let maxTimer = window.setTimeout(() => {
+    stopReviewCommand();
+  }, 30000);
 
   const recognizer = createRecognizer({
     lang: LANG_INFO[state.entry.draft.lang || state.lang].voice,
+    silenceMs: 2500,
+    noSpeechMs: 30000,
     onTranscript: (finalText, interimText) => {
       const heard = `${finalText} ${interimText}`.trim();
-      if (heard) status.textContent = heard;
+      if (heard && status) status.textContent = heard;
+      const instantCmd =
+        commandFromText(heard) ||
+        (/\b(save|safe|saav|sav|sev)\b|सेव|सेव्ह|साव|सहेज|जतन/i.test(heard)
+          ? 'save'
+          : /\b(edit|add it)\b|एडिट|बदल|बदला|संपादन/i.test(heard)
+            ? 'edit'
+            : /\b(cancel)\b|कैंसल|कॅन्सल|रद्द/i.test(heard)
+              ? 'cancel'
+              : null);
+      if (instantCmd) {
+        window.clearTimeout(maxTimer);
+        stopReviewCommand();
+        if (instantCmd === 'save') saveEntries();
+        else if (instantCmd === 'edit') {
+          state.entry.editing = true;
+          renderReview();
+        } else if (instantCmd === 'cancel') {
+          closeEntrySheet();
+        }
+      }
     },
     onState: () => {},
     onEnd: ({ text, reason }) => {
+      window.clearTimeout(maxTimer);
       const entry = state.entry;
       if (entry) entry.commandRecognizer = null;
       const mic = $('#review-mic');
       if (mic) {
+        mic.hidden = false;
         mic.classList.remove('listening');
         mic.textContent = t(state.lang, 'speakCommands');
       }
@@ -1798,7 +2301,20 @@ function startReviewCommand() {
       }
       const command = commandFromText(text);
       if (!command) {
-        if (reason !== 'manual' || String(text || '').trim()) {
+        const spokenAnswer = String(text || '').trim();
+        const blockingQ =
+          entry.draft &&
+          Array.isArray(entry.draft.questions) &&
+          entry.draft.questions.find((q) => q.blocking);
+        if (spokenAnswer && blockingQ) {
+          const confirmFirst =
+            Array.isArray(blockingQ.options) &&
+            blockingQ.options.length > 0 &&
+            /\b(right|yes|ok|okay|correct|first|one)\b|हो|हां|हाँ|बरोबर|ठीक|पहिला|पहला/i.test(spokenAnswer);
+          answerQuestion(blockingQ, confirmFirst ? blockingQ.options[0].value : spokenAnswer);
+          return;
+        }
+        if (reason !== 'manual' || spokenAnswer) {
           toast(t(state.lang, 'commandNotUnderstood'));
         }
         return;
@@ -1907,6 +2423,12 @@ async function parseEntry(text, lang) {
   state.entry.stage = 'loading';
   showStage('loading');
   try {
+    if (state.entryMode === 'bill') {
+      const { draft } = await api.billDraft(cleaned);
+      if (!state.entry) return;
+      await openBillDraftStage(draft, cleaned);
+      return;
+    }
     const result = await api.parse(cleaned, lang, localIsoDate(), state.entry.source || 'text');
     if (!state.entry) return;
     state.entry.draft = {
@@ -1921,6 +2443,14 @@ async function parseEntry(text, lang) {
     renderEngineLabels();
     ensureLocalQuestions();
     renderReview();
+    speakDraft();
+    if (state.entry.source === 'voice' && voiceSupported()) {
+      window.setTimeout(() => {
+        if (state.entry && state.entry.stage === 'review' && !state.entry.commandRecognizer) {
+          startReviewCommand();
+        }
+      }, 400);
+    }
   } catch (err) {
     if (!state.entry) return;
     if (handleSignedOut(err)) {
@@ -2150,12 +2680,23 @@ function answerQuestion(question, rawValue) {
 
   switch (question.key) {
     case 'unknown_kind': {
-      if (!KIND_KEYS.includes(value)) return;
+      const resolvedKind = KIND_KEYS.includes(value)
+        ? value
+        : /vikri|विक्रि|विक्री|bikri|बिक्रि|बिक्री|\bsale\b|\bsell\b/i.test(value)
+          ? 'sale'
+          : /udhar|udhaar|उधार|credit|baaki|baki|बाकी/i.test(value)
+            ? 'credit'
+            : /kharch|खर्च|expense|bill|बिल/i.test(value)
+              ? 'expense'
+              : /payment|jama|जमा|mila|मिळाले|मिला|paid|रोख/i.test(value)
+                ? 'payment'
+                : null;
+      if (!resolvedKind) return;
       for (const entry of entries) {
-        entry.kind = value;
+        entry.kind = resolvedKind;
         entry.kindUncertain = false;
-        if (value !== 'sale') entry.billCount = null;
-        if (value === 'expense' && !entry.category) entry.category = 'other';
+        if (resolvedKind !== 'sale') entry.billCount = null;
+        if (resolvedKind === 'expense' && !entry.category) entry.category = 'other';
       }
       break;
     }
@@ -2228,6 +2769,14 @@ function answerQuestion(question, rawValue) {
   state.entry.draft.questions = state.entry.draft.questions.filter((q) => q.id !== question.id);
   ensureLocalQuestions();
   renderReview();
+  speakDraft();
+  if (state.entry.source === 'voice' && voiceSupported()) {
+    window.setTimeout(() => {
+      if (state.entry && state.entry.stage === 'review' && !state.entry.commandRecognizer) {
+        startReviewCommand();
+      }
+    }, 400);
+  }
 }
 
 function reviewRow(entry) {
@@ -2439,7 +2988,9 @@ async function saveEntries() {
     state.entry.saved = result.saved || [];
     state.entry.balances = result.balances || [];
     renderSuccess();
-    if (state.entry.saved.length) speakText(spokenSummary(state.entry.saved));
+    if (state.entry.saved.length) {
+      speakText(spokenSaved(state.lang, state.entry.saved, state.entry.balances));
+    }
     loadHome().catch((err) => handleSignedOut(err));
     loadCustomers().catch((err) => handleSignedOut(err));
     if (!$('#entry-overlay').hidden) renderEngineLabels();
@@ -2512,6 +3063,25 @@ function renderSuccess() {
 /* ------------------------------------------------------------------ */
 
 function bindEvents() {
+  // Any tap, key or new phrase silences the assistant immediately.
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (isSpeaking()) stopSpeaking();
+    },
+    true
+  );
+  document.addEventListener(
+    'keydown',
+    () => {
+      if (isSpeaking()) stopSpeaking();
+    },
+    true
+  );
+  window.addEventListener('pagehide', () => {
+    if (isSpeaking()) stopSpeaking();
+  });
+
   $$('[data-lang]').forEach((el) => {
     el.addEventListener('click', () => chooseFirstLanguage(el.dataset.lang));
   });
@@ -2590,6 +3160,10 @@ function bindEvents() {
     if (event.target === $('#customer-overlay')) closeOverlay($('#customer-overlay'));
   });
   $('#customer-body').addEventListener('submit', submitPayment);
+  $('#customer-body').addEventListener('click', (event) => {
+    if (event.target.closest('#send-reminder')) sendReminder();
+    else if (event.target.closest('#copy-reminder')) copyReminder();
+  });
 
   $$('#range-tabs button').forEach((el) => {
     el.addEventListener('click', () => {
@@ -2681,7 +3255,8 @@ function bindEvents() {
 
   $('#review-save').addEventListener('click', saveEntries);
   $('#review-edit').addEventListener('click', toggleEntryEditing);
-  $('#review-mic').addEventListener('click', startReviewCommand);
+  const reviewMic = $('#review-mic');
+  if (reviewMic) reviewMic.hidden = true;
   $('#review-cancel').addEventListener('click', closeEntry);
   $('#review-transcript').addEventListener('click', () => {
     if (!state.entry || !state.entry.draft) return;
@@ -2839,3 +3414,375 @@ if (document.readyState === 'loading') {
 } else {
   init();
 }
+
+/* ------------------------------------------------------------------ */
+/* billing & shop profile                                             */
+/* ------------------------------------------------------------------ */
+
+state.entryMode = 'entry';
+state.shopProfile = null;
+state.billState = null;
+
+function formatInr(paise) {
+  const rupees = Number(paise || 0) / 100;
+  return '₹' + rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+async function ensureShopProfile() {
+  if (state.shopProfile) return state.shopProfile;
+  try {
+    const res = await api.shopProfile();
+    state.shopProfile = res.profile || { shopName: '', phone: '', address: '', footerText: '' };
+  } catch {
+    state.shopProfile = { shopName: '', phone: '', address: '', footerText: '' };
+  }
+  return state.shopProfile;
+}
+
+async function loadShopProfileIntoSettings() {
+  const profile = await ensureShopProfile();
+  if ($('#shop-name')) $('#shop-name').value = profile.shopName || '';
+  if ($('#shop-phone')) $('#shop-phone').value = profile.phone || '';
+  if ($('#shop-address')) $('#shop-address').value = profile.address || '';
+  if ($('#shop-footer')) $('#shop-footer').value = profile.footerText || '';
+}
+
+function buildPlainTextBill(bill, profile) {
+  const lines = [];
+  if (profile && profile.shopName) lines.push(profile.shopName);
+  if (profile && profile.phone) lines.push(profile.phone);
+  if (profile && profile.address) lines.push(profile.address);
+  if (lines.length) lines.push('---');
+
+  const noLabel = bill.billNo ? t(state.lang, 'billNumber', { no: bill.billNo }) : t(state.lang, 'billDraft');
+  lines.push(`${noLabel} · ${bill.occurredOn || localIsoDate()}`);
+  if (bill.customerName) lines.push(`${t(state.lang, 'billCustomer')}: ${bill.customerName}`);
+  lines.push('');
+
+  for (const it of bill.items || []) {
+    const qtyPart = it.qty !== null && it.qty !== undefined ? `${it.qty} × ` : '';
+    const pricePart = it.pricePaise !== null && it.pricePaise !== undefined ? ` — ${formatInr(it.pricePaise)}` : '';
+    lines.push(`• ${qtyPart}${it.name}${pricePart}`);
+  }
+
+  lines.push('');
+  const statusLabel = bill.isCredit || bill.paymentStatus === 'credit'
+    ? t(state.lang, 'billUdhaar')
+    : t(state.lang, 'billPaid');
+  lines.push(`${t(state.lang, 'billTotal')}: ${formatInr(bill.totalPaise)} (${statusLabel})`);
+  if (bill.voidedAt) lines.push(`[${t(state.lang, 'billVoided')}]`);
+  if (profile && profile.footerText) {
+    lines.push('---');
+    lines.push(profile.footerText);
+  }
+  return lines.join('\n');
+}
+
+function renderBillCard(bill, profile) {
+  const headerHtml = profile && (profile.shopName || profile.phone || profile.address)
+    ? `<div class="bill-card-header">
+        ${profile.shopName ? `<strong>${escapeHtml(profile.shopName)}</strong>` : ''}
+        ${profile.phone ? `<div>${escapeHtml(profile.phone)}</div>` : ''}
+        ${profile.address ? `<div>${escapeHtml(profile.address)}</div>` : ''}
+      </div>`
+    : '';
+
+  const noLabel = bill.billNo
+    ? escapeHtml(t(state.lang, 'billNumber', { no: bill.billNo }))
+    : escapeHtml(t(state.lang, 'billDraft'));
+  const dateStr = escapeHtml(bill.occurredOn || localIsoDate());
+  const customerHtml = bill.customerName
+    ? `<div class="bill-meta"><span>${escapeHtml(t(state.lang, 'billCustomer'))}: <strong>${escapeHtml(bill.customerName)}</strong></span></div>`
+    : '';
+
+  const rowsHtml = (bill.items || [])
+    .map((it) => {
+      const qty = it.qty !== null && it.qty !== undefined ? escapeHtml(String(it.qty)) : '—';
+      const amt = it.pricePaise !== null && it.pricePaise !== undefined ? escapeHtml(formatInr(it.pricePaise)) : '—';
+      return `<tr><td>${escapeHtml(it.name)}</td><td>${qty}</td><td>${amt}</td></tr>`;
+    })
+    .join('');
+
+  const isCredit = bill.isCredit || bill.paymentStatus === 'credit';
+  const statusLabel = isCredit ? t(state.lang, 'billUdhaar') : t(state.lang, 'billPaid');
+  const statusClass = isCredit ? 'credit' : 'paid';
+  const totalStr = bill.totalPaise ? formatInr(bill.totalPaise) : '—';
+
+  const footerHtml = profile && profile.footerText
+    ? `<div class="bill-card-footer">${escapeHtml(profile.footerText)}</div>`
+    : '';
+
+  const voidBadge = bill.voidedAt
+    ? `<div class="bill-status-badge credit">${escapeHtml(t(state.lang, 'billVoided'))}</div>`
+    : '';
+
+  $('#bill-print-area').innerHTML = `
+    ${headerHtml}
+    <div class="bill-meta"><span>${noLabel}</span><span>${dateStr}</span></div>
+    ${customerHtml}
+    <table class="bill-items-table">
+      <thead><tr><th>${escapeHtml(t(state.lang, 'billItem'))}</th><th>${escapeHtml(t(state.lang, 'billQty'))}</th><th>${escapeHtml(t(state.lang, 'billAmount'))}</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="bill-total-row"><span>${escapeHtml(t(state.lang, 'billTotal'))}</span><span>${escapeHtml(totalStr)}</span></div>
+    <div><span class="bill-status-badge ${statusClass}">${escapeHtml(statusLabel)}</span> ${voidBadge}</div>
+    ${footerHtml}
+  `;
+}
+
+function renderBillQuestions(draft) {
+  const container = $('#bill-questions');
+  container.innerHTML = '';
+  for (const q of draft.questions || []) {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    const p = document.createElement('p');
+    p.textContent = q.prompt;
+    card.appendChild(p);
+
+    if (q.code === 'unclear_payment') {
+      const row = document.createElement('div');
+      row.className = 'question-options';
+      const paidBtn = document.createElement('button');
+      paidBtn.type = 'button';
+      paidBtn.className = 'chip-btn';
+      paidBtn.textContent = t(state.lang, 'billPaid');
+      paidBtn.onclick = () => {
+        draft.paymentStatus = 'paid';
+        draft.paidPaise = draft.totalPaise;
+        draft.questions = draft.questions.filter((x) => x !== q);
+        renderBillStage();
+      };
+      const creditBtn = document.createElement('button');
+      creditBtn.type = 'button';
+      creditBtn.className = 'chip-btn';
+      creditBtn.textContent = t(state.lang, 'billUdhaar');
+      creditBtn.onclick = () => {
+        draft.paymentStatus = 'credit';
+        draft.paidPaise = 0;
+        draft.questions = draft.questions.filter((x) => x !== q);
+        renderBillStage();
+      };
+      row.append(paidBtn, creditBtn);
+      card.appendChild(row);
+    }
+    container.appendChild(card);
+  }
+}
+
+async function renderPastBills() {
+  const listEl = $('#past-bills-list');
+  if (!listEl) return;
+  try {
+    const { bills } = await api.bills(20);
+    if (!bills || !bills.length) {
+      listEl.innerHTML = `<p class="tiny-note">${escapeHtml(t(state.lang, 'noPastBills'))}</p>`;
+      return;
+    }
+    listEl.innerHTML = '';
+    for (const b of bills) {
+      const row = document.createElement('div');
+      row.className = 'past-bill-row';
+      const info = document.createElement('div');
+      const title = t(state.lang, 'billNumber', { no: b.billNo });
+      const cust = b.customerName ? ` · ${b.customerName}` : '';
+      const voidTag = b.voidedAt ? ` (${t(state.lang, 'billVoided')})` : '';
+      info.innerHTML = `<strong>${escapeHtml(title)}</strong>${escapeHtml(cust)}${escapeHtml(voidTag)}<div>${escapeHtml(formatInr(b.totalPaise))} · ${escapeHtml(b.occurredOn)}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'past-bill-actions';
+
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn secondary';
+      openBtn.textContent = t(state.lang, 'openBill');
+      openBtn.onclick = () => {
+        state.billState = { savedBill: b, draft: null, rawText: '' };
+        renderBillStage();
+      };
+      actions.appendChild(openBtn);
+
+      if (!b.voidedAt) {
+        const voidBtn = document.createElement('button');
+        voidBtn.type = 'button';
+        voidBtn.className = 'btn danger';
+        voidBtn.textContent = t(state.lang, 'voidBill');
+        voidBtn.onclick = async () => {
+          if (!window.confirm(t(state.lang, 'confirmVoidBill'))) return;
+          try {
+            const res = await api.voidBill(b.id);
+            toast(t(state.lang, 'billVoidSuccess'));
+            if (state.billState && state.billState.savedBill && state.billState.savedBill.id === b.id) {
+              state.billState.savedBill = res.bill;
+            }
+            renderBillStage();
+            loadHome().catch(() => {});
+            loadCustomers().catch(() => {});
+          } catch (err) {
+            if (!handleSignedOut(err)) toast(t(state.lang, 'errorGeneric'));
+          }
+        };
+        actions.appendChild(voidBtn);
+      }
+
+      row.append(info, actions);
+      listEl.appendChild(row);
+    }
+  } catch {
+    listEl.innerHTML = '';
+  }
+}
+
+async function renderBillStage() {
+  const profile = await ensureShopProfile();
+  const promptEl = $('#bill-profile-prompt');
+  if (promptEl) promptEl.hidden = Boolean(profile && profile.shopName);
+
+  const bs = state.billState;
+  if (!bs) return;
+
+  if (bs.savedBill) {
+    $('#bill-questions').innerHTML = '';
+    $('#bill-draft-actions').hidden = true;
+    $('#bill-saved-actions').hidden = false;
+    renderBillCard(bs.savedBill, profile);
+    const plain = buildPlainTextBill(bs.savedBill, profile);
+    $('#bill-whatsapp-btn').href = `https://wa.me/?text=${encodeURIComponent(plain)}`;
+  } else if (bs.draft) {
+    $('#bill-draft-actions').hidden = false;
+    $('#bill-saved-actions').hidden = true;
+    renderBillQuestions(bs.draft);
+    renderBillCard({ ...bs.draft, occurredOn: localIsoDate() }, profile);
+    const canSave = Boolean(
+      bs.draft.totalPaise > 0 &&
+      bs.draft.paymentStatus !== 'unclear' &&
+      !(bs.draft.paymentStatus === 'credit' && !bs.draft.customerName) &&
+      (!bs.draft.questions || bs.draft.questions.length === 0)
+    );
+    $('#bill-save-btn').disabled = !canSave;
+  }
+
+  renderPastBills();
+  showStage('bill');
+}
+
+async function openBillDraftStage(draft, rawText) {
+  state.billState = {
+    draft,
+    savedBill: null,
+    rawText,
+    requestKey: newRequestId(),
+  };
+  await renderBillStage();
+}
+
+function setEntryMode(mode) {
+  state.entryMode = mode === 'bill' ? 'bill' : 'entry';
+  if ($('#mode-entry-btn')) $('#mode-entry-btn').classList.toggle('active', state.entryMode === 'entry');
+  if ($('#mode-bill-btn')) $('#mode-bill-btn').classList.toggle('active', state.entryMode === 'bill');
+  if ($('#entry-sheet-title')) {
+    $('#entry-sheet-title').textContent = state.entryMode === 'bill'
+      ? t(state.lang, 'makeABill')
+      : t(state.lang, 'newEntry');
+  }
+}
+
+if ($('#mode-entry-btn')) $('#mode-entry-btn').addEventListener('click', () => setEntryMode('entry'));
+if ($('#mode-bill-btn')) $('#mode-bill-btn').addEventListener('click', () => setEntryMode('bill'));
+
+if ($('#shop-profile-save')) {
+  $('#shop-profile-save').addEventListener('click', async () => {
+    try {
+      const res = await api.updateShopProfile({
+        shopName: $('#shop-name').value,
+        phone: $('#shop-phone').value,
+        address: $('#shop-address').value,
+        footerText: $('#shop-footer').value,
+      });
+      state.shopProfile = res.profile;
+      toast(t(state.lang, 'profileSaved'));
+    } catch (err) {
+      if (!handleSignedOut(err)) toast(t(state.lang, 'errorGeneric'));
+    }
+  });
+}
+
+if ($('#bill-open-settings')) {
+  $('#bill-open-settings').addEventListener('click', () => {
+    overlayClose($('#entry-overlay'));
+    openSettings();
+  });
+}
+
+if ($('#bill-edit-btn')) {
+  $('#bill-edit-btn').addEventListener('click', () => {
+    showStage('text');
+  });
+}
+
+if ($('#bill-save-btn')) {
+  $('#bill-save-btn').addEventListener('click', async () => {
+    const bs = state.billState;
+    if (!bs || !bs.draft) return;
+    try {
+      const res = await api.saveBill({
+        customerName: bs.draft.customerName,
+        items: bs.draft.items,
+        totalPaise: bs.draft.totalPaise,
+        paidPaise: bs.draft.paymentStatus === 'paid' ? bs.draft.totalPaise : 0,
+        localDate: localIsoDate(),
+        rawText: bs.rawText,
+        requestKey: bs.requestKey,
+      });
+      bs.savedBill = res.bill;
+      toast(t(state.lang, 'billSaved', { no: res.bill.billNo }));
+      renderBillStage();
+      loadHome().catch(() => {});
+      loadCustomers().catch(() => {});
+    } catch (err) {
+      if (!handleSignedOut(err)) toast(t(state.lang, 'errorGeneric'));
+    }
+  });
+}
+
+if ($('#bill-print-btn')) {
+  $('#bill-print-btn').addEventListener('click', () => {
+    window.print();
+  });
+}
+
+if ($('#bill-copy-btn')) {
+  $('#bill-copy-btn').addEventListener('click', async () => {
+    const bs = state.billState;
+    if (!bs || !bs.savedBill) return;
+    const profile = await ensureShopProfile();
+    const plain = buildPlainTextBill(bs.savedBill, profile);
+    try {
+      await navigator.clipboard.writeText(plain);
+      toast(t(state.lang, 'billCopied'));
+    } catch {
+      toast(t(state.lang, 'errorGeneric'));
+    }
+  });
+}
+
+// Automatically start a new day in the UI when the calendar date rolls over
+state.lastDate = localIsoDate();
+function checkDayRollover() {
+  const today = localIsoDate();
+  if (today !== state.lastDate) {
+    state.lastDate = today;
+    state.dayClose = null;
+    if (state.user) {
+      loadHome().catch(() => {});
+      loadDayClose().catch(() => {});
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkDayRollover();
+});
+window.setInterval(checkDayRollover, 60 * 1000);

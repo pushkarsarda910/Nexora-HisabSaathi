@@ -55,6 +55,13 @@ const api = {
     request('/api/day-close', { method: 'POST', body: { date } }),
   customers: () => request('/api/customers'),
   customer: (id) => request(`/api/customers/${encodeURIComponent(id)}`),
+  setCustomerLimit: (id, creditLimit) =>
+    request(`/api/customers/${encodeURIComponent(id)}/limit`, {
+      method: 'PATCH',
+      body: { creditLimit },
+    }),
+  deleteCustomer: (id) =>
+    request(`/api/customers/${encodeURIComponent(id)}`, { method: 'DELETE', body: {} }),
   addPayment: (id, amount, date, note) =>
     request(`/api/customers/${encodeURIComponent(id)}/payments`, {
       method: 'POST',

@@ -71,10 +71,50 @@ db.exec(`
     created_at   TEXT NOT NULL,
     PRIMARY KEY (user_id, closed_on)
   );
+
+  CREATE TABLE IF NOT EXISTS shop_profile (
+    user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    shop_name   TEXT NOT NULL DEFAULT '',
+    phone       TEXT NOT NULL DEFAULT '',
+    address     TEXT NOT NULL DEFAULT '',
+    footer_text TEXT NOT NULL DEFAULT '',
+    updated_at  TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS bills (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    bill_no         INTEGER NOT NULL,
+    customer_id     INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+    customer_name   TEXT,
+    total_paise     INTEGER NOT NULL CHECK (total_paise > 0),
+    paid_paise      INTEGER NOT NULL DEFAULT 0 CHECK (paid_paise >= 0),
+    occurred_on     TEXT NOT NULL,
+    created_at      TEXT NOT NULL,
+    request_key     TEXT,
+    voided_at       TEXT,
+    sale_entry_id   INTEGER REFERENCES entries(id) ON DELETE SET NULL,
+    credit_entry_id INTEGER REFERENCES entries(id) ON DELETE SET NULL,
+    UNIQUE (user_id, bill_no),
+    UNIQUE (user_id, request_key)
+  );
+  CREATE INDEX IF NOT EXISTS idx_bills_user_created ON bills(user_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS bill_items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    bill_id     INTEGER NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    qty         REAL,
+    price_paise INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_bill_items_bill ON bill_items(bill_id);
 `);
 
 if (!db.prepare('PRAGMA table_info(entries)').all().some((c) => c.name === 'is_demo')) {
   db.exec('ALTER TABLE entries ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0');
+}
+if (!db.prepare('PRAGMA table_info(customers)').all().some((c) => c.name === 'credit_limit_paise')) {
+  db.exec('ALTER TABLE customers ADD COLUMN credit_limit_paise INTEGER');
 }
 
 // One-time cleanup: names written in different scripts used to create
@@ -305,17 +345,48 @@ function getCustomer(userId, id) {
   return queries.customerById.get(id, userId);
 }
 
+const updateCustomerLimitStmt = db.prepare(
+  'UPDATE customers SET credit_limit_paise = ? WHERE id = ? AND user_id = ?'
+);
+
+function deleteCustomer(userId, id) {
+  const existing = getCustomer(userId, id);
+  if (!existing) return false;
+  const run = db.transaction(() => {
+    db.prepare('DELETE FROM entries WHERE user_id = ? AND customer_id = ?').run(userId, id);
+    db.prepare('DELETE FROM customers WHERE id = ? AND user_id = ?').run(id, userId);
+  });
+  run();
+  return true;
+}
+
+function setCustomerCreditLimit(userId, id, limitRupees) {
+  const existing = getCustomer(userId, id);
+  if (!existing) return null;
+  const paise =
+    limitRupees === null || limitRupees === undefined || limitRupees === '' || Number(limitRupees) <= 0
+      ? null
+      : toPaise(limitRupees);
+  updateCustomerLimitStmt.run(paise, id, userId);
+  return getCustomer(userId, id);
+}
+
 function customerBalances(userId) {
   return queries.customerBalances.all(userId).map((row) => {
     const credit = toRupees(row.credit_paise);
     const paid = toRupees(row.paid_paise);
+    const outstanding = Math.max(0, Math.round((credit - paid) * 100) / 100);
+    const cust = getCustomer(userId, row.id);
+    const creditLimit = cust && cust.credit_limit_paise ? toRupees(cust.credit_limit_paise) : null;
     return {
       id: row.id,
       name: row.name,
       credit,
       paid,
-      outstanding: Math.max(0, Math.round((credit - paid) * 100) / 100),
+      outstanding,
       net: Math.round((credit - paid) * 100) / 100,
+      creditLimit,
+      overLimit: creditLimit !== null && outstanding > creditLimit,
       lastOn: row.last_on,
       entryCount: row.entry_count,
     };
@@ -587,6 +658,248 @@ function report(userId, from, to) {
   };
 }
 
+const billQueries = {
+  getShopProfile: db.prepare(
+    'SELECT user_id, shop_name, phone, address, footer_text, updated_at FROM shop_profile WHERE user_id = ?'
+  ),
+  upsertShopProfile: db.prepare(`
+    INSERT INTO shop_profile (user_id, shop_name, phone, address, footer_text, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      shop_name = excluded.shop_name,
+      phone = excluded.phone,
+      address = excluded.address,
+      footer_text = excluded.footer_text,
+      updated_at = excluded.updated_at
+  `),
+  billByRequestKey: db.prepare(
+    'SELECT * FROM bills WHERE user_id = ? AND request_key = ?'
+  ),
+  nextBillNo: db.prepare(
+    'SELECT COALESCE(MAX(bill_no), 0) + 1 AS next_no FROM bills WHERE user_id = ?'
+  ),
+  insertBill: db.prepare(`
+    INSERT INTO bills (
+      user_id, bill_no, customer_id, customer_name, total_paise, paid_paise,
+      occurred_on, created_at, request_key, sale_entry_id, credit_entry_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `),
+  insertBillItem: db.prepare(`
+    INSERT INTO bill_items (bill_id, name, qty, price_paise)
+    VALUES (?, ?, ?, ?)
+  `),
+  billById: db.prepare('SELECT * FROM bills WHERE id = ? AND user_id = ?'),
+  billItemsByBillId: db.prepare(
+    'SELECT id, name, qty, price_paise FROM bill_items WHERE bill_id = ? ORDER BY id'
+  ),
+  listBills: db.prepare(
+    'SELECT * FROM bills WHERE user_id = ? ORDER BY id DESC LIMIT ?'
+  ),
+  voidBill: db.prepare(
+    'UPDATE bills SET voided_at = ? WHERE id = ? AND user_id = ? AND voided_at IS NULL'
+  ),
+};
+
+function getShopProfile(userId) {
+  const row = billQueries.getShopProfile.get(userId);
+  if (!row) {
+    return {
+      shopName: '',
+      phone: '',
+      address: '',
+      footerText: '',
+    };
+  }
+  return {
+    shopName: row.shop_name,
+    phone: row.phone,
+    address: row.address,
+    footerText: row.footer_text,
+    updatedAt: row.updated_at,
+  };
+}
+
+function upsertShopProfile(userId, { shopName = '', phone = '', address = '', footerText = '' } = {}) {
+  const updatedAt = nowIso();
+  billQueries.upsertShopProfile.run(
+    userId,
+    String(shopName || '').trim().slice(0, 120),
+    String(phone || '').trim().slice(0, 40),
+    String(address || '').trim().slice(0, 240),
+    String(footerText || '').trim().slice(0, 240),
+    updatedAt
+  );
+  return getShopProfile(userId);
+}
+
+function serializeBill(row, items = []) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    billNo: row.bill_no,
+    customerId: row.customer_id,
+    customerName: row.customer_name || null,
+    totalPaise: row.total_paise,
+    paidPaise: row.paid_paise,
+    total: toRupees(row.total_paise),
+    paid: toRupees(row.paid_paise),
+    credit: toRupees(Math.max(0, row.total_paise - row.paid_paise)),
+    isCredit: row.paid_paise < row.total_paise,
+    occurredOn: row.occurred_on,
+    createdAt: row.created_at,
+    voidedAt: row.voided_at || null,
+    saleEntryId: row.sale_entry_id || null,
+    creditEntryId: row.credit_entry_id || null,
+    items: items.map((it) => ({
+      id: it.id,
+      name: it.name,
+      qty: it.qty === null || it.qty === undefined ? null : Number(it.qty),
+      pricePaise: it.price_paise === null || it.price_paise === undefined ? null : Number(it.price_paise),
+      price: it.price_paise === null || it.price_paise === undefined ? null : toRupees(it.price_paise),
+    })),
+  };
+}
+
+function getBill(userId, id) {
+  const row = billQueries.billById.get(id, userId);
+  if (!row) return null;
+  const items = billQueries.billItemsByBillId.all(row.id);
+  return serializeBill(row, items);
+}
+
+function listBills(userId, { limit = 50 } = {}) {
+  const rows = billQueries.listBills.all(userId, Math.min(200, Math.max(1, Number(limit) || 50)));
+  return rows.map((row) => serializeBill(row, billQueries.billItemsByBillId.all(row.id)));
+}
+
+function saveBill(userId, {
+  customerName = null,
+  items = [],
+  totalPaise,
+  paidPaise = 0,
+  occurredOn,
+  rawText = null,
+  requestKey = null,
+}) {
+  const key = requestKey ? String(requestKey).trim().slice(0, 120) : null;
+  const cleanCustomer = customerName ? String(customerName).trim().slice(0, 120) : null;
+  const total = Math.round(Number(totalPaise));
+  const paid = Math.round(Number(paidPaise || 0));
+  if (!Number.isFinite(total) || total <= 0) {
+    throw new Error('invalid_total');
+  }
+  if (!Number.isFinite(paid) || paid < 0 || paid > total) {
+    throw new Error('invalid_paid');
+  }
+  const creditPaise = total - paid;
+  if (creditPaise > 0 && !cleanCustomer) {
+    throw new Error('credit_requires_customer');
+  }
+
+  const run = db.transaction(() => {
+    if (key) {
+      const existing = billQueries.billByRequestKey.get(userId, key);
+      if (existing) {
+        return {
+          bill: getBill(userId, existing.id),
+          duplicate: true,
+        };
+      }
+    }
+
+    let customerId = null;
+    if (cleanCustomer) {
+      const customer = upsertCustomer(userId, cleanCustomer);
+      customerId = customer ? customer.id : null;
+    }
+
+    const { next_no: billNo } = billQueries.nextBillNo.get(userId);
+    const createdAt = nowIso();
+    const note = cleanCustomer ? `Bill #${billNo} - ${cleanCustomer}` : `Bill #${billNo}`;
+
+    const entriesToInsert = [
+      {
+        kind: 'sale',
+        amount: toRupees(total),
+        billCount: 1,
+        date: occurredOn,
+        note,
+      },
+    ];
+    if (creditPaise > 0) {
+      entriesToInsert.push({
+        kind: 'credit',
+        amount: toRupees(creditPaise),
+        partyName: cleanCustomer,
+        date: occurredOn,
+        note,
+      });
+    }
+
+    const savedEntries = insertEntries(userId, entriesToInsert, rawText);
+    const saleEntryId = savedEntries[0] ? savedEntries[0].id : null;
+    const creditEntryId = savedEntries[1] ? savedEntries[1].id : null;
+
+    const info = billQueries.insertBill.run(
+      userId,
+      billNo,
+      customerId,
+      cleanCustomer,
+      total,
+      paid,
+      occurredOn,
+      createdAt,
+      key,
+      saleEntryId,
+      creditEntryId
+    );
+    const billId = Number(info.lastInsertRowid);
+
+    for (const item of items) {
+      const name = String(item.name || '').trim();
+      if (!name) continue;
+      const qty = item.qty === null || item.qty === undefined || item.qty === '' ? null : Number(item.qty);
+      const pricePaise =
+        item.pricePaise === null || item.pricePaise === undefined || item.pricePaise === ''
+          ? null
+          : Math.round(Number(item.pricePaise));
+      billQueries.insertBillItem.run(
+        billId,
+        name.slice(0, 160),
+        Number.isFinite(qty) ? qty : null,
+        Number.isFinite(pricePaise) ? pricePaise : null
+      );
+    }
+
+    return {
+      bill: getBill(userId, billId),
+      duplicate: false,
+    };
+  });
+
+  return run();
+}
+
+function voidBill(userId, id) {
+  const run = db.transaction(() => {
+    const existing = billQueries.billById.get(id, userId);
+    if (!existing) return { status: 'not_found' };
+    if (existing.voided_at) return { status: 'already_voided', bill: getBill(userId, id) };
+
+    const voidedAt = nowIso();
+    billQueries.voidBill.run(voidedAt, id, userId);
+
+    const entryIds = [existing.sale_entry_id, existing.credit_entry_id].filter(Boolean);
+    for (const entryId of entryIds) {
+      queries.deleteEntry.run(entryId, userId);
+    }
+
+    return { status: 'voided', bill: getBill(userId, id) };
+  });
+
+  return run();
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -605,6 +918,8 @@ module.exports = {
   getCustomers,
   upsertCustomer,
   getCustomer,
+  deleteCustomer,
+  setCustomerCreditLimit,
   customerBalances,
   customerLedger,
   totalOutstanding,
@@ -624,4 +939,10 @@ module.exports = {
   customerDetail,
   report,
   serializeEntry,
+  getShopProfile,
+  upsertShopProfile,
+  saveBill,
+  getBill,
+  listBills,
+  voidBill,
 };

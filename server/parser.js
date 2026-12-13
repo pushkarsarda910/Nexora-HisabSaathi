@@ -34,8 +34,8 @@ addNumbers(1, 'ek', 'one', 'एक');
 addNumbers(2, 'do', 'two', 'दो', 'दोन');
 addNumbers(3, 'teen', 'three', 'तीन', 'तिन');
 addNumbers(4, 'char', 'chaar', 'four', 'चार');
-addNumbers(5, 'panch', 'paanch', 'paach', 'five', 'पांच', 'पाच');
-addNumbers(6, 'chhe', 'che', 'chhah', 'six', 'छह', 'छे', 'सहा');
+addNumbers(5, 'panch', 'paanch', 'paach', 'five', 'पांच', 'पाँच', 'पाच');
+addNumbers(6, 'chhe', 'che', 'chhah', 'chah', 'chha', 'saha', 'sahaa', 'six', 'छह', 'छे', 'छः', 'छ:', 'छ', 'सहा', 'साहा');
 addNumbers(7, 'saat', 'seven', 'सात');
 addNumbers(8, 'aath', 'eight', 'आठ', 'आठ');
 addNumbers(9, 'nau', 'nine', 'नौ', 'नऊ');
@@ -133,12 +133,12 @@ addNumbers(98, 'atthanve', 'अट्ठानवे', 'अठ्ठ्याण
 addNumbers(99, 'ninyanve', 'निन्यानवे', 'नव्व्याण्णव');
 
 // Attached Marathi/Hindi hundreds: पाचशे = 500, दोनशे = 200
-addNumbers(100, 'ek she', 'ekashe', 'एकशे');
-addNumbers(200, 'don she', 'donashe', 'दोनशे', 'दोसौ');
+addNumbers(100, 'ek she', 'ekashe', 'एकशे', 'एकसौ');
+addNumbers(200, 'don she', 'donashe', 'दोनशे', 'दोसौ', 'दोनसौ');
 addNumbers(300, 'teen she', 'teenshe', 'तीनशे', 'तीनसौ');
 addNumbers(400, 'char she', 'charshe', 'चारशे', 'चारसौ');
-addNumbers(500, 'paachshe', 'pachshe', 'paanch sau', 'पाचशे', 'पांचसौ');
-addNumbers(600, 'sahashe', 'sahāshe', 'सहाशे', 'छहसौ');
+addNumbers(500, 'paachshe', 'pachshe', 'paanch sau', 'पाचशे', 'पांचसौ', 'पाँचसौ');
+addNumbers(600, 'sahashe', 'sahāshe', 'सहाशे', 'छहसौ', 'छहशे');
 addNumbers(700, 'saatshe', 'सातशे', 'सातसौ');
 addNumbers(800, 'aathshes', 'aathshe', 'आठशे', 'आठसौ');
 addNumbers(900, 'navashe', 'नऊशे', 'नौसौ');
@@ -151,11 +151,46 @@ addScales(10000000, 'crore', 'crores', 'करोड़', 'करोड', 'क�
 addScales(1000000, 'million', 'मिलियन');
 
 // Fractions used in Indian speech: dedh hazaar, dhai sau, paune do sau...
-addFractions(1.5, 'dedh', 'dedha', 'did', 'dead', 'ded', 'डेढ़', 'दीड', 'दीड');
-addFractions(2.5, 'dhai', 'adich', 'ढाई', 'अडीच');
+addFractions(1.5, 'dedh', 'dedha', 'dhedh', 'did', 'dead', 'ded', 'डेढ़', 'डेढ', 'दीड', 'दीड');
+addFractions(2.5, 'dhai', 'adhai', 'adich', 'ढाई', 'ढाइ', 'अडीच');
 addFractions(1.25, 'sawa', 'sava', 'सवा');
-addFractions(-0.25, 'paune', 'pavne', 'pavne', 'पौने', 'पावणे');
+addFractions(-0.25, 'paune', 'pavne', 'पौने', 'पावणे');
+addFractions(-0.5, 'sadhe', 'sade', 'saadhe', 'saade', 'साढ़े', 'साढे', 'साडे');
 addFractions(0.5, 'adha', 'ardha', 'aadha', 'आधा', 'अर्धा', 'अर्धे');
+
+// Speech-recognition spellings and Latin transliterations that are easy to
+// miss. These are additive aliases; the canonical dictionary above still
+// documents the main spoken forms.
+addNumbers(2, 'don');
+addNumbers(3, 'tin');
+addNumbers(4, 'chaar');
+addNumbers(5, 'पाँच');
+addNumbers(6, 'chah', 'chha', 'chhah', 'saha', 'sahaa', 'chhe', 'छः', 'छ:', 'छ', 'साहा');
+addNumbers(8, 'ath');
+addNumbers(9, 'nav');
+addNumbers(11, 'gyara');
+addNumbers(12, 'bara');
+addNumbers(13, 'tera');
+addNumbers(14, 'chauda');
+addNumbers(15, 'pandra');
+addNumbers(16, 'sola');
+addNumbers(17, 'satra');
+addNumbers(18, 'athara');
+addNumbers(19, 'unis');
+addNumbers(20, 'bis');
+addNumbers(25, 'pachis', 'pachees');
+addNumbers(26, 'chhabis');
+addNumbers(27, 'sattais', 'सत्ताइस');
+addNumbers(28, 'atthais', 'अठाईस', 'अट्ठाइस');
+addNumbers(29, 'unntis', 'उन्तीस');
+addNumbers(30, 'tis');
+addNumbers(60, 'saath', 'sath');
+addNumbers(66, 'chhiyasath', 'छियासष्ट');
+addNumbers(79, 'unasee', 'उन्नासी');
+addNumbers(89, 'navasee');
+addNumbers(90, 'navvad', 'नव्वद');
+addNumbers(99, 'ninyanve', 'ninyaanve', 'नव्व्याण्णव');
+
 
 const DATE_WORDS = new Set([
   'aaj', 'aj', 'today', 'aajcha', 'aajchi', 'aajche',
@@ -186,31 +221,35 @@ const NON_AMOUNT_NOUNS = new Set([
 ]);
 
 const CREDIT_WORDS = new Set([
-  'udhaar', 'udhar', 'udhari', 'udhaari', 'credit', 'उधार', 'उधारी',
-  'उधारीवर', 'उधारीने', 'उधारीचे', 'कर्ज', 'karz', 'karza',
+  'udhaar', 'udhar', 'udhari', 'udhaari', 'udhaare', 'oodhar', 'oodhaar', 'udari',
+  'credit', 'taken', 'took', 'liya', 'liye', 'ghetla', 'ghetle',
+  'उधार', 'उधारी', 'उधारीवर', 'उधारीने', 'उधारीचे', 'कर्ज', 'karz', 'karza',
+  'घेतले', 'घेतला', 'लिया', 'लिये',
 ]);
 const PAYMENT_WORDS = new Set([
-  'received', 'receive', 'gives', 'give', 'gave', 'paid',
-  'mila', 'mile', 'mili', 'milo', 'aaya', 'aayi',
+  'received', 'receive', 'recieved', 'gives', 'give', 'gave', 'paid',
+  'mila', 'mile', 'mili', 'milo', 'milale', 'aaya', 'aayi',
   'aaye', 'aya', 'ayi', 'jama', 'jamaa', 'vasool', 'vasuli', 'payment',
   'मिळाले', 'मिळाला', 'मिळाली', 'मिळून', 'जमा', 'वसूल', 'वसुली',
   'मिला', 'मिले', 'मिली', 'आया', 'आई',
-  'आए', 'आये', 'आले', 'आली', 'आला', 'मिळाला', 'मिळाली',
+  'आए', 'आये', 'आले', 'आली', 'आला',
 ]);
 const SALE_WORDS = new Set([
-  'sale', 'sales', 'bikri', 'bikari', 'vikri', 'becha', 'bech', 'bechi',
-  'vikle', 'vikla', 'bikri', 'earning', 'earnings', 'income', 'aay', 'आय',
+  'sale', 'sales', 'bikri', 'bikree', 'bikari', 'vikri', 'vikree', 'becha',
+  'bech', 'bechi', 'vikle', 'vikli', 'vikla', 'bikle', 'bikli',
+  'earning', 'earnings', 'income', 'aay', 'आय',
   'kamai', 'komai',
-  'बिक्री', 'विक्री', 'बेचा', 'बेच', 'विकले',
-  'विकला', 'विकून', 'bikri',
+  'बिक्री', 'विक्री', 'बिक्रि', 'बिकरी', 'सेल', 'सेल्स',
+  'बेचा', 'बेच', 'विकले', 'विकली', 'विकला', 'विकून',
 ]);
 const EXPENSE_WORDS = new Set([
   'kharcha', 'kharch', 'kharach', 'expense', 'expenses', 'expenditure', 'expenditures',
-  'खर्च', 'खर्चा', 'लागत', 'kharch', 'lagat',
-  'भरला', 'भरले', 'भरली', 'भरून', 'भरा', 'भरी', 'bharla', 'bharle',
+  'खर्च', 'खर्चा', 'लागत', 'lagat',
+  'भरला', 'भरले', 'भरली', 'भरून', 'भरा', 'भरी', 'bharla', 'bharle', 'bharli',
+  'bharala', 'bharle', 'bharli', 'bharun',
 ]);
 const GIVEN_WORDS = new Set([
-  'diya', 'diye', 'dile', 'dila', 'dili', 'dilya', 'given', 'gave',
+  'diya', 'diye', 'dile', 'dila', 'dili', 'dilya', 'dila', 'given', 'gave',
   'दिया', 'दिए', 'दिले', 'दिला', 'दिली', 'दिल्या', 'द्यायचे',
 ]);
 const TO_MARKERS = new Set(['ko', 'la', 'ला', 'को', 'ला', 'to']);
@@ -353,9 +392,10 @@ function normalizeText(text) {
   // parser instead of scattering alternates through every matcher.
   s = s.replace(/\b(?:sail|sale|cell|seal|ce|see)\b(?=\s+(?:\d|[a-z]))/gi, 'sale');
   s = s.replace(/\b(?:sell|sells|seil|seels)\b/gi, 'sale');
-  s = s.replace(/\b(?:bikari|bikree|bikre|vikari)\b/gi, 'bikri');
+  s = s.replace(/\b(?:bikari|bikree|bikre|vikari|vikree|vikri)\b/gi, 'bikri');
   s = s.replace(/\b(?:kharach|kharachh|kharacha|karcha|kharca|kharacha)\b/gi, 'kharcha');
-  s = s.replace(/\b(?:udhari|udharik|udari|oodhar|oodhaar|udhaar)\b/gi, 'udhaar');
+  s = s.replace(/\b(?:udhari|udharik|udari|udhaari|udar|oodhar|oodhaar)\b/gi, 'udhaar');
+  s = s.replace(/\b(?:bhara|bharala|bharle|bharli|bharun)\b/gi, 'bhara');
   s = s.replace(/\b(?:paymen|paymet|paymant|payement)\b/gi, 'payment');
   s = s.replace(/\b(?:receive|recieve|receeved)\b/gi, 'received');
   s = s.replace(/(\d),(?=\d)/g, '');
@@ -403,6 +443,7 @@ function parseNumberPhrase(tokens, start) {
     if (!scale || scale.type !== 'scale') return null;
     let value;
     if (frac === -0.25) value = (base - 0.25) * scale.value;
+    else if (frac === -0.5) value = (base + 0.5) * scale.value;
     else if (frac === 0.5) value = base * 0.5 * scale.value;
     else value = base * frac * scale.value;
     return {
@@ -430,12 +471,21 @@ function parseNumberPhrase(tokens, start) {
     if (part.type === 'fraction') break;
     if (part.type === 'number') {
       if (part.value >= 100) {
-        // "6000 4000" is two spoken amounts, not one 10,000 total. Scale
-        // phrases ("1 lakh 50 hazaar") still combine because those parts are
-        // below 100 or followed by a scale token.
-        if (total > 0 || current > 0) break;
-        total += part.value;
-        current = 0;
+        // "6000 4000" is two spoken amounts, not one 10,000 total. An attached
+        // spoken hundred ("सहा हजार पाचशे" = 6500) is the exception: it adds to
+        // the higher scale already read, or waits for a following scale
+        // ("पाचशे हजार" = 500,000).
+        const spoken = !/^\d/.test(tokens[i]);
+        const attachedHundred =
+          spoken && part.value < 1000 && part.value % 100 === 0;
+        if (attachedHundred) {
+          if (total > 0) total += part.value;
+          else current += part.value;
+        } else {
+          if (total > 0 || current > 0) break;
+          total += part.value;
+          current = 0;
+        }
       } else {
         current += part.value;
       }
@@ -732,6 +782,9 @@ function classify(tokens, category) {
   if (given && !fromLike && !toLike) return 'credit';
   if (credit) return 'credit';
   if (fromLike && payment) return 'payment';
+  // A sale keyword always means a sale. Category words in the same sentence
+  // ("chai sale 6000", "bakery sale 6000") must never turn it into an expense.
+  if (sale) return 'sale';
   // "paid 1500 for electricity" is shop spending, not cash received.
   if (
     category &&
@@ -741,9 +794,8 @@ function classify(tokens, category) {
   ) {
     return 'expense';
   }
-  if (payment && !sale) return 'payment';
+  if (payment) return 'payment';
   if (expense) return 'expense';
-  if (sale) return 'sale';
   return null;
 }
 
@@ -844,7 +896,7 @@ function splitTransactionClauses(text) {
 
 function splitClauses(text) {
   const basic = String(text || '')
-    .split(/[,;!?\n]+|\.(?=\s|$)|\s+(?:and|aur|ani|आणि|और|तसेच)\s+/u)
+    .split(/(?:,(?!\d{3}\b)|[;!?\n])+|\.(?=\s|$)|\s+(?:and|aur|ani|आणि|और|तसेच)\s+/u)
     .map((c) => c.trim())
     .filter(Boolean);
   const result = [];
@@ -905,7 +957,7 @@ function parseEntries(text, { localDate, lang } = {}) {
       continue;
     }
 
-    const amountCandidates = amountNumbers.map((n) => n.value);
+    const amountCandidates = [...new Set(amountNumbers.map((n) => n.value))];
     const amount = amountCandidates.length ? amountCandidates[0] : null;
     const amountUncertain =
       approx || amountCandidates.length > 1 || (amount === null && amountNumbers.length === 0 && kind !== null);
@@ -1241,7 +1293,7 @@ function finalizeDraft(entries, options) {
   };
 }
 
-function parseText(text, options = {}) {
+function parseSingleText(text, options = {}) {
   const localDate = isValidDate(options.localDate) ? options.localDate : todayIso();
   const lang = ['en', 'hi', 'mr'].includes(options.lang) ? options.lang : 'en';
   const parsed = parseEntries(text, { localDate, lang });
@@ -1250,6 +1302,74 @@ function parseText(text, options = {}) {
     customers: options.customers || [],
     rawText: String(text || ''),
   });
+}
+
+function alternativeTexts(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item) => {
+      if (typeof item === 'string') return item;
+      if (item && typeof item === 'object') {
+        return item.text || item.transcript || item.value || '';
+      }
+      return String(item ?? '');
+    })
+    .map((text) => String(text).trim())
+    .filter(Boolean);
+}
+
+// Prefer alternatives with more complete, valid transactions and fewer open
+// questions. Ties keep the first (speech engines already order by confidence).
+function scoreAlternative(draft) {
+  let score = 0;
+  for (const entry of draft.entries || []) {
+    const validKind = ['sale', 'payment', 'credit', 'expense'].includes(entry.kind);
+    const validAmount = Number.isFinite(entry.amount) && entry.amount > 0;
+    if (validKind && validAmount) score += 100;
+    else if (validAmount) score += 10;
+    else score -= 25;
+    if (validKind && entry.partyName) score += 3;
+    if (entry.billCount) score += 2;
+  }
+  const questions = draft.questions || [];
+  score -= questions.filter((q) => q.blocking).length * 40;
+  score -= questions.filter((q) => !q.blocking).length * 10;
+  return score;
+}
+
+function selectBestAlternative(alternatives, options = {}) {
+  const texts = alternativeTexts(alternatives);
+  let best = null;
+  for (let index = 0; index < texts.length; index += 1) {
+    const draft = parseSingleText(texts[index], options);
+    const score = scoreAlternative(draft);
+    if (!best || score > best.score) {
+      best = { text: texts[index], draft, index, score };
+    }
+  }
+  return best;
+}
+
+function parseText(text, options = {}) {
+  const primary = Array.isArray(text) ? '' : String(text || '');
+  const supplied = alternativeTexts(
+    Array.isArray(text) ? text : options.alternatives || options.maxAlternatives
+  );
+  const candidates = supplied.length ? supplied.slice() : [];
+  if (primary.trim() && !candidates.includes(primary)) candidates.unshift(primary);
+
+  if (candidates.length > 1) {
+    const chosen = selectBestAlternative(candidates, options);
+    if (chosen) {
+      return {
+        ...chosen.draft,
+        text: chosen.text,
+        alternatives: candidates.length,
+        alternativeIndex: chosen.index,
+      };
+    }
+  }
+  return parseSingleText(primary || candidates[0] || '', options);
 }
 
 module.exports = {
@@ -1266,4 +1386,5 @@ module.exports = {
   nameSimilarity,
   dateOptionsForHint,
   normalizeRupees,
+  selectBestAlternative,
 };

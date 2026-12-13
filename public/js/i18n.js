@@ -86,6 +86,12 @@ const MESSAGES = {
     paymentDate: 'Date',
     savePayment: 'Save payment',
     paymentSaved: 'Payment recorded.',
+    sendReminder: 'Send reminder',
+    copyMessage: 'Copy message',
+    messageCopied: 'Message copied.',
+    copyFailed: 'Could not copy. Please try again.',
+    reminderText: (p) =>
+      `Namaste ${p.name} ji, your ${p.amount} udhaar is still pending. Please pay when convenient. Thank you.`,
     noCustomerEntries: 'No entries for this customer yet.',
     outstandingLabel: 'Outstanding',
     lastActivity: 'Last entry {date}',
@@ -132,6 +138,47 @@ const MESSAGES = {
     insightAverageDay: 'Average sales per day: {amount}.',
     insightTopExpense: 'Biggest expense: {category} at {amount} ({percent}%).',
     insightCreditGiven: 'New udhaar given: {amount}.',
+    shopProfile: 'Shop profile',
+    shopNameLabel: 'Shop name',
+    shopPhoneLabel: 'Phone',
+    shopAddressLabel: 'Address',
+    shopFooterLabel: 'Footer text',
+    saveProfile: 'Save profile',
+    profileSaved: 'Shop profile saved.',
+    billProfilePrompt: 'Add your shop name & details in Settings for bill headers.',
+    openSettings: 'Open Settings',
+    makeABill: 'Make a bill',
+    bookkeepingMode: 'Bookkeeping',
+    billTitle: 'Bill',
+    billNumber: 'Bill #{no}',
+    billDraft: 'Draft',
+    billCustomer: 'Customer',
+    billItem: 'Item',
+    billQty: 'Qty',
+    billAmount: 'Amount',
+    billTotal: 'Total',
+    billPaid: 'Paid',
+    billUdhaar: 'Credit (Udhaar)',
+    saveBill: 'Save bill',
+    billSaved: 'Bill #{no} saved.',
+    shareWhatsApp: 'Share on WhatsApp',
+    printBill: 'Print / Save PDF',
+    copyBill: 'Copy text',
+    billCopied: 'Bill text copied.',
+    pastBills: 'Past bills',
+    openBill: 'Open',
+    voidBill: 'Void',
+    billVoided: 'VOIDED',
+    confirmVoidBill: 'Void this bill? This will reverse its sale and credit entries.',
+    billVoidSuccess: 'Bill voided.',
+    noPastBills: 'No bills yet.',
+    creditLimit: 'Credit limit',
+    setCreditLimit: 'Set limit',
+    overLimitBadge: 'Over limit',
+    creditLimitSaved: 'Credit limit saved.',
+    deleteCustomer: 'Delete customer',
+    confirmDeleteCustomer: 'Delete this customer and all their entries?',
+    customerDeleted: 'Customer deleted.',
     insightNoData: 'Save a few entries to see insights.',
     billsLabel: 'bills',
     settings: 'Settings',
@@ -189,9 +236,12 @@ const MESSAGES = {
     commandHint: 'Say “save”, “edit” or “cancel”.',
     commandListening: 'Listening… say save, edit or cancel.',
     commandNotUnderstood: 'I did not catch a command. Say save, edit or cancel.',
-    readAloud: 'Read entries aloud',
-    readAloudSub: 'After saving, the app speaks a short summary.',
+    readAloud: 'Assistant voice',
+    readAloudSub:
+      'Spoken replies are processed by an online voice service. Turn this off to keep replies silent.',
     spokenAmount: '{amount} rupees',
+    voiceNatural: 'Voice: natural',
+    voiceBrowser: 'Voice: browser',
     voiceAutoDetected: 'Listening in {language}',
     voiceAutoHint: 'Listening uses your chosen language. Change it in Settings.',
     dictationLabel: 'Using a dictation tool like Wispr Flow? Tap here and speak.',
@@ -335,6 +385,12 @@ const MESSAGES = {
     paymentDate: 'तारीख',
     savePayment: 'पैसा सेव करें',
     paymentSaved: 'पैसा दर्ज हो गया।',
+    sendReminder: 'रिमाइंडर भेजें',
+    copyMessage: 'संदेश कॉपी करें',
+    messageCopied: 'संदेश कॉपी हो गया।',
+    copyFailed: 'कॉपी नहीं हो सका। फिर कोशिश करें।',
+    reminderText: (p) =>
+      `नमस्ते ${p.name} जी, आपका ${p.amount} उधार बाकी है। जब सुविधा हो तब दे दीजिए। धन्यवाद।`,
     noCustomerEntries: 'इस ग्राहक की अभी कोई एंट्री नहीं।',
     outstandingLabel: 'बाकी उधार',
     lastActivity: 'आखिरी एंट्री {date}',
@@ -381,6 +437,47 @@ const MESSAGES = {
     insightAverageDay: 'रोज की औसत बिक्री: {amount}।',
     insightTopExpense: 'सबसे बड़ा खर्च: {category}, {amount} ({percent}%)।',
     insightCreditGiven: 'इस अवधि में नया उधार: {amount}।',
+    shopProfile: 'दुकान की जानकारी',
+    shopNameLabel: 'दुकान का नाम',
+    shopPhoneLabel: 'फ़ोन',
+    shopAddressLabel: 'पता',
+    shopFooterLabel: 'नीचे का संदेश (फुटर)',
+    saveProfile: 'प्रोफ़ाइल सहेजें',
+    profileSaved: 'दुकान की जानकारी सहेजी गई।',
+    billProfilePrompt: 'बिल पर दुकान का नाम दिखाने के लिए सेटिंग्स में जानकारी जोड़ें।',
+    openSettings: 'सेटिंग्स खोलें',
+    makeABill: 'बिल बनाएं',
+    bookkeepingMode: 'हिसाब-किताब',
+    billTitle: 'बिल',
+    billNumber: 'बिल #{no}',
+    billDraft: 'ड्राफ़्ट',
+    billCustomer: 'ग्राहक',
+    billItem: 'सामान',
+    billQty: 'मात्रा',
+    billAmount: 'राशि',
+    billTotal: 'कुल',
+    billPaid: 'जमा / नकद',
+    billUdhaar: 'उधार',
+    saveBill: 'बिल सहेजें',
+    billSaved: 'बिल #{no} सहेजा गया।',
+    shareWhatsApp: 'WhatsApp पर भेजें',
+    printBill: 'प्रिंट / PDF सहेजें',
+    copyBill: 'टेक्स्ट कॉपी करें',
+    billCopied: 'बिल कॉपी हो गया।',
+    pastBills: 'पिछले बिल',
+    openBill: 'खोलें',
+    voidBill: 'रद्द करें',
+    billVoided: 'रद्द (VOID)',
+    confirmVoidBill: 'यह बिल रद्द करें? इससे बिक्री और उधार की एंट्री वापस हो जाएगी।',
+    billVoidSuccess: 'बिल रद्द हो गया।',
+    noPastBills: 'अभी कोई बिल नहीं है।',
+    creditLimit: 'उधार सीमा',
+    setCreditLimit: 'सीमा सेट करें',
+    overLimitBadge: 'सीमा से अधिक',
+    creditLimitSaved: 'उधार सीमा सहेजी गई।',
+    deleteCustomer: 'ग्राहक हटाएं',
+    confirmDeleteCustomer: 'क्या इस ग्राहक और उनकी सभी एंट्री हटाएं?',
+    customerDeleted: 'ग्राहक हटाया गया।',
     insightNoData: 'सार देखने के लिए कुछ एंट्री सेव करें।',
     billsLabel: 'बिल',
     settings: 'सेटिंग्स',
@@ -438,9 +535,12 @@ const MESSAGES = {
     commandHint: '“सेव”, “बदलें” या “रद्द” कहें।',
     commandListening: 'सुन रहा हूँ… सेव, बदलें या रद्द कहें।',
     commandNotUnderstood: 'कमांड समझ नहीं आई। सेव, बदलें या रद्द कहें।',
-    readAloud: 'एंट्री पढ़कर सुनाएं',
-    readAloudSub: 'सेव के बाद ऐप छोटा सार बोलेगा।',
+    readAloud: 'सहायक की आवाज़',
+    readAloudSub:
+      'बोलकर दिए जाने वाले जवाब ऑनलाइन आवाज़ सेवा से बनते हैं। जवाब चुप रखने के लिए इसे बंद करें।',
     spokenAmount: '{amount} रुपये',
+    voiceNatural: 'आवाज़: प्राकृतिक',
+    voiceBrowser: 'आवाज़: ब्राउज़र',
     voiceAutoDetected: '{language} में सुन रहे हैं',
     voiceAutoHint: 'सुनने के लिए आपकी चुनी हुई भाषा इस्तेमाल होगी। इसे सेटिंग्स में बदलें।',
     dictationLabel: 'Wispr Flow जैसे डिक्टेशन टूल इस्तेमाल कर रहे हैं? यहां टैप करें और बोलें।',
@@ -582,6 +682,12 @@ const MESSAGES = {
     paymentDate: 'तारीख',
     savePayment: 'पैसे जतन करा',
     paymentSaved: 'पैसे नोंदवले.',
+    sendReminder: 'आठवण पाठवा',
+    copyMessage: 'संदेश कॉपी करा',
+    messageCopied: 'संदेश कॉपी झाला.',
+    copyFailed: 'कॉपी करता आली नाही. पुन्हा प्रयत्न करा.',
+    reminderText: (p) =>
+      `नमस्कार ${p.name} जी, तुमचा ${p.amount} उधार बाकी आहे. सोयीनुसार द्या. धन्यवाद.`,
     noCustomerEntries: 'या ग्राहकाची अजून नोंद नाही.',
     outstandingLabel: 'बाकी उधार',
     lastActivity: 'शेवटची नोंद {date}',
@@ -628,6 +734,47 @@ const MESSAGES = {
     insightAverageDay: 'रोजची सरासरी विक्री: {amount}.',
     insightTopExpense: 'सर्वात मोठा खर्च: {category}, {amount} ({percent}%).',
     insightCreditGiven: 'या कालावधीत नवीन उधार: {amount}.',
+    shopProfile: 'दुकानाची माहिती',
+    shopNameLabel: 'दुकानाचे नाव',
+    shopPhoneLabel: 'फोन',
+    shopAddressLabel: 'पत्ता',
+    shopFooterLabel: 'तळटीप (फुटर)',
+    saveProfile: 'प्रोफाइल जतन करा',
+    profileSaved: 'दुकानाची माहिती जतन झाली.',
+    billProfilePrompt: 'बिलावर दुकानाचे नाव दिसण्यासाठी सेटिंग्जमध्ये माहिती भरा.',
+    openSettings: 'सेटिंग्ज उघडा',
+    makeABill: 'बिल बनवा',
+    bookkeepingMode: 'हिशोब',
+    billTitle: 'बिल',
+    billNumber: 'बिल #{no}',
+    billDraft: 'मसुदा',
+    billCustomer: 'ग्राहक',
+    billItem: 'वस्तू',
+    billQty: 'प्रमाण',
+    billAmount: 'रक्कम',
+    billTotal: 'एकूण',
+    billPaid: 'रोख / जमा',
+    billUdhaar: 'उधार',
+    saveBill: 'बिल जतन करा',
+    billSaved: 'बिल #{no} जतन झाले.',
+    shareWhatsApp: 'WhatsApp वर पाठवा',
+    printBill: 'प्रिंट / PDF जतन करा',
+    copyBill: 'मजकूर कॉपी करा',
+    billCopied: 'बिलाचा मजकूर कॉपी झाला.',
+    pastBills: 'मागील बिले',
+    openBill: 'उघडा',
+    voidBill: 'रद्द करा',
+    billVoided: 'रद्द (VOID)',
+    confirmVoidBill: 'हे बिल रद्द करायचे का? यामुळे विक्री आणि उधार नोंद परत घेतली जाईल.',
+    billVoidSuccess: 'बिल रद्द झाले.',
+    noPastBills: 'अद्याप कोणतेही बिल नाही.',
+    creditLimit: 'उधार मर्यादा',
+    setCreditLimit: 'मर्यादा सेट करा',
+    overLimitBadge: 'मर्यादेपेक्षा जास्त',
+    creditLimitSaved: 'उधार मर्यादा जतन झाली.',
+    deleteCustomer: 'ग्राहक हटवा',
+    confirmDeleteCustomer: 'हा ग्राहक आणि त्यांच्या सर्व नोंदी हटवायच्या का?',
+    customerDeleted: 'ग्राहक हटवला.',
     insightNoData: 'सारांश पाहण्यासाठी काही नोंदी जतन करा.',
     billsLabel: 'बिले',
     settings: 'सेटिंग्ज',
@@ -685,9 +832,12 @@ const MESSAGES = {
     commandHint: '“सेव्ह”, “बदला” किंवा “रद्द” म्हणा.',
     commandListening: 'ऐकत आहे… सेव्ह, बदला किंवा रद्द म्हणा.',
     commandNotUnderstood: 'आदेश समजला नाही. सेव्ह, बदला किंवा रद्द म्हणा.',
-    readAloud: 'नोंदी मोठ्याने वाचा',
-    readAloudSub: 'सेव्ह केल्यावर ॲप छोटा सारांश बोलेल.',
+    readAloud: 'सहाय्यकाचा आवाज',
+    readAloudSub:
+      'बोलून दिली जाणारी उत्तरे ऑनलाइन आवाज सेवेद्वारे तयार होतात. उत्तरे शांत ठेवण्यासाठी हे बंद करा.',
     spokenAmount: '{amount} रुपये',
+    voiceNatural: 'आवाज: नैसर्गिक',
+    voiceBrowser: 'आवाज: ब्राउझर',
     voiceAutoDetected: '{language} मध्ये ऐकत आहोत',
     voiceAutoHint: 'ऐकण्यासाठी तुमची निवडलेली भाषा वापरली जाईल. ती सेटिंग्जमध्ये बदला.',
     dictationLabel: 'Wispr Flow सारखे डिक्टेशन टूल वापरत आहात? इथे टॅप करून बोला.',
@@ -789,6 +939,270 @@ function categoryLabel(lang, category) {
   return t(lang, map[category] || 'catOther');
 }
 
+/* ------------------------------------------------------------------ */
+/* spoken words                                                       */
+/* ------------------------------------------------------------------ */
+
+// 1–100. Index 0 is 1, index 99 is 100 (सौ).
+const HINDI_WORDS = [
+  'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस',
+  'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह', 'सत्रह', 'अठारह', 'उन्नीस', 'बीस',
+  'इक्कीस', 'बाईस', 'तेईस', 'चौबीस', 'पच्चीस', 'छब्बीस', 'सत्ताईस', 'अट्ठाईस', 'उनतीस', 'तीस',
+  'इकतीस', 'बत्तीस', 'तैंतीस', 'चौंतीस', 'पैंतीस', 'छत्तीस', 'सैंतीस', 'अड़तीस', 'उनतालीस', 'चालीस',
+  'इकतालीस', 'बयालीस', 'तैंतालीस', 'चवालीस', 'पैंतालीस', 'छियालीस', 'सैंतालीस', 'अड़तालीस', 'उनचास', 'पचास',
+  'इक्यावन', 'बावन', 'तिरपन', 'चौवन', 'पचपन', 'छप्पन', 'सत्तावन', 'अट्ठावन', 'उनसठ', 'साठ',
+  'इकसठ', 'बासठ', 'तिरसठ', 'चौंसठ', 'पैंसठ', 'छियासठ', 'सड़सठ', 'अड़सठ', 'उनहत्तर', 'सत्तर',
+  'इकहत्तर', 'बहत्तर', 'तिहत्तर', 'चौहत्तर', 'पचहत्तर', 'छिहत्तर', 'सतहत्तर', 'अठहत्तर', 'उनासी', 'अस्सी',
+  'इक्यासी', 'बयासी', 'तिरासी', 'चौरासी', 'पचासी', 'छियासी', 'सत्तासी', 'अट्ठासी', 'नवासी', 'नब्बे',
+  'इक्यानवे', 'बानवे', 'तिरानवे', 'चौरानवे', 'पचानवे', 'छियानवे', 'सत्तानवे', 'अट्ठानवे', 'निन्यानवे', 'सौ',
+];
+
+// 1–100. Index 0 is 1, index 99 is 100 (शंभर).
+const MARATHI_WORDS = [
+  'एक', 'दोन', 'तीन', 'चार', 'पाच', 'सहा', 'सात', 'आठ', 'नऊ', 'दहा',
+  'अकरा', 'बारा', 'तेरा', 'चौदा', 'पंधरा', 'सोळा', 'सतरा', 'अठरा', 'एकोणीस', 'वीस',
+  'एकवीस', 'बावीस', 'तेवीस', 'चोवीस', 'पंचवीस', 'सव्वीस', 'सत्तावीस', 'अठ्ठावीस', 'एकोणतीस', 'तीस',
+  'एकतीस', 'बत्तीस', 'तेत्तीस', 'चौतीस', 'पस्तीस', 'छत्तीस', 'सदतीस', 'अडतीस', 'एकोणचाळीस', 'चाळीस',
+  'एक्केचाळीस', 'बेचाळीस', 'त्रेचाळीस', 'चव्वेचाळीस', 'पंचेचाळीस', 'सेचाळीस', 'सत्तेचाळीस', 'अठ्ठेचाळीस', 'एकोणपन्नास', 'पन्नास',
+  'एक्कावन्न', 'बावन्न', 'त्रेपन्न', 'चौपन्न', 'पंचावन्न', 'छप्पन्न', 'सत्तावन्न', 'अठ्ठावन्न', 'एकोणसाठ', 'साठ',
+  'एकसष्ट', 'बासष्ट', 'त्रेसष्ट', 'चौसष्ट', 'पासष्ट', 'सहासष्ट', 'सदसष्ट', 'अडुसष्ट', 'एकोणसत्तर', 'सत्तर',
+  'एकहत्तर', 'बहत्तर', 'त्र्याहत्तर', 'चौऱ्याहत्तर', 'पंच्याहत्तर', 'शहात्तर', 'सत्याहत्तर', 'अठ्ठ्याहत्तर', 'एकोणऐंशी', 'ऐंशी',
+  'एक्याऐंशी', 'ब्याऐंशी', 'त्र्याऐंशी', 'चौऱ्याऐंशी', 'पंच्याऐंशी', 'शहाऐंशी', 'सत्त्याऐंशी', 'अठ्ठ्याऐंशी', 'एकोणनव्वद', 'नव्वद',
+  'एक्याण्णव', 'ब्याण्णव', 'त्र्याण्णव', 'चौऱ्याण्णव', 'पंच्याण्णव', 'शहाण्णव', 'सत्त्याण्णव', 'अठ्ठ्याण्णव', 'नव्व्याण्णव', 'शंभर',
+];
+
+const EN_ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+  'seventeen', 'eighteen', 'nineteen',
+];
+const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const MARATHI_HUNDREDS = ['', 'शंभर', 'दोनशे', 'तीनशे', 'चारशे', 'पाचशे', 'सहाशे', 'सातशे', 'आठशे', 'नऊशे'];
+
+const SPOKEN_MAX = 9999999;
+
+function englishBelowHundred(n) {
+  if (n < 20) return EN_ONES[n];
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return ones ? `${EN_TENS[tens]}-${EN_ONES[ones]}` : EN_TENS[tens];
+}
+
+function englishAmount(n) {
+  if (n === 0) return 'zero';
+  if (n === 1500) return 'one and a half thousand';
+  if (n === 2500) return 'two and a half thousand';
+  if (n === 150000) return 'one and a half lakh';
+  if (n === 250000) return 'two and a half lakh';
+  const parts = [];
+  const lakh = Math.floor(n / 100000);
+  n %= 100000;
+  const thousand = Math.floor(n / 1000);
+  n %= 1000;
+  const hundred = Math.floor(n / 100);
+  const rest = n % 100;
+  if (lakh) parts.push(`${englishBelowHundred(lakh)} lakh`);
+  if (thousand) parts.push(`${englishBelowHundred(thousand)} thousand`);
+  if (hundred) parts.push(`${EN_ONES[hundred]} hundred`);
+  if (rest) parts.push(englishBelowHundred(rest));
+  return parts.join(' ');
+}
+
+function hindiAmount(n) {
+  if (n === 0) return 'शून्य';
+  if (n === 150) return 'डेढ़ सौ';
+  if (n === 250) return 'ढाई सौ';
+  if (n === 1500) return 'डेढ़ हज़ार';
+  if (n === 2500) return 'ढाई हज़ार';
+  if (n === 150000) return 'डेढ़ लाख';
+  if (n === 250000) return 'ढाई लाख';
+  const parts = [];
+  const lakh = Math.floor(n / 100000);
+  n %= 100000;
+  const thousand = Math.floor(n / 1000);
+  n %= 1000;
+  const hundred = Math.floor(n / 100);
+  const rest = n % 100;
+  if (lakh) parts.push(`${HINDI_WORDS[lakh - 1]} लाख`);
+  if (thousand) parts.push(`${HINDI_WORDS[thousand - 1]} हज़ार`);
+  if (hundred) parts.push(`${HINDI_WORDS[hundred - 1]} सौ`);
+  if (rest) parts.push(HINDI_WORDS[rest - 1]);
+  return parts.join(' ');
+}
+
+function marathiAmount(n) {
+  if (n === 0) return 'शून्य';
+  if (n === 150) return 'दीडशे';
+  if (n === 250) return 'अडीचशे';
+  if (n === 1500) return 'दीड हजार';
+  if (n === 2500) return 'अडीच हजार';
+  if (n === 150000) return 'दीड लाख';
+  if (n === 250000) return 'अडीच लाख';
+  if (n === 100) return 'शंभर';
+  const parts = [];
+  const lakh = Math.floor(n / 100000);
+  n %= 100000;
+  const thousand = Math.floor(n / 1000);
+  n %= 1000;
+  const hundred = Math.floor(n / 100);
+  const rest = n % 100;
+  if (lakh) parts.push(`${MARATHI_WORDS[lakh - 1]} लाख`);
+  if (thousand) parts.push(`${MARATHI_WORDS[thousand - 1]} हजार`);
+  if (hundred) parts.push(hundred === 1 && rest ? 'एकशे' : MARATHI_HUNDREDS[hundred]);
+  if (rest) parts.push(MARATHI_WORDS[rest - 1]);
+  return parts.join(' ');
+}
+
+/** 0 – 99,99,999 in everyday words for the chosen language. */
+function amountInWords(lang, amount) {
+  const raw = Math.round(Number(amount) || 0);
+  const n = Math.min(SPOKEN_MAX, Math.max(0, raw));
+  if (lang === 'hi') return hindiAmount(n);
+  if (lang === 'mr') return marathiAmount(n);
+  return englishAmount(n);
+}
+
+const SPOKEN = {
+  en: {
+    sale: (p) => `${p.amount} sale`,
+    credit: (p) => (p.name ? `${p.name} ko ${p.amount} udhaar` : `${p.amount} udhaar`),
+    payment: (p) => (p.name ? `${p.name} se ${p.amount} mile` : `${p.amount} mile`),
+    expense: (p) => `${p.category} ${p.amount}`,
+    unknown: (p) => p.amount,
+    saveAsk: 'Save?',
+    saved: 'Done.',
+    remaining: (p) => `${p.name} has ${p.amount} udhaar left.`,
+    questions: {
+      unknown_kind: 'What was this amount for?',
+      missing_amount: 'What was the amount?',
+      missingSaleAmount: 'How much was the sale?',
+      missingCreditName: 'Whose udhaar is this?',
+      missingPaymentName: 'Who gave the money?',
+      similarName: (name) => (name ? `Did you mean ${name}?` : 'Is this the right name?'),
+      expense_category: 'What was this expense for?',
+      ambiguous_date: 'Which day did you mean?',
+      ambiguous_amount: 'Which amount is correct?',
+      nothing_understood: "I didn't catch that. Please say it again.",
+    },
+  },
+  hi: {
+    sale: (p) => `${p.amount} की बिक्री`,
+    credit: (p) => (p.name ? `${p.name} को ${p.amount} उधार` : `${p.amount} उधार`),
+    payment: (p) => (p.name ? `${p.name} से ${p.amount} मिले` : `${p.amount} मिले`),
+    expense: (p) => `${p.category} ${p.amount}`,
+    unknown: (p) => p.amount,
+    saveAsk: 'सेव करूँ?',
+    saved: 'हो गया।',
+    remaining: (p) => `${p.name} का ${p.amount} उधार बाकी है।`,
+    questions: {
+      unknown_kind: 'यह रकम किस चीज़ की थी?',
+      missing_amount: 'रकम कितनी थी?',
+      missingSaleAmount: 'बिक्री कितने की हुई?',
+      missingCreditName: 'किसको उधार दिया?',
+      missingPaymentName: 'किसने पैसे दिए?',
+      similarName: (name) => (name ? `${name} सही नाम है?` : 'नाम सही है?'),
+      expense_category: 'खर्च किस चीज़ का था?',
+      ambiguous_date: 'कौन सा दिन?',
+      ambiguous_amount: 'कौन सी रकम सही है?',
+      nothing_understood: 'कुछ समझ नहीं आया। फिर बोलिए।',
+    },
+  },
+  mr: {
+    sale: (p) => `${p.amount}ची विक्री`,
+    credit: (p) => (p.name ? `${p.name}ला ${p.amount} उधार` : `${p.amount} उधार`),
+    payment: (p) => (p.name ? `${p.name}कडून ${p.amount} मिळाले` : `${p.amount} मिळाले`),
+    expense: (p) => `${p.category} ${p.amount}`,
+    unknown: (p) => p.amount,
+    saveAsk: 'जतन करू?',
+    saved: 'झालं.',
+    remaining: (p) => `${p.name}चं ${p.amount} उधार बाकी आहे.`,
+    questions: {
+      unknown_kind: 'ही रक्कम कशासाठी होती?',
+      missing_amount: 'रक्कम किती होती?',
+      missingSaleAmount: 'विक्री किती झाली?',
+      missingCreditName: 'कोणाला उधार दिला?',
+      missingPaymentName: 'कोणी पैसे दिले?',
+      similarName: (name) => (name ? `${name} हे नाव बरोबर आहे का?` : 'नाव बरोबर आहे का?'),
+      expense_category: 'खर्च कशासाठी होता?',
+      ambiguous_date: 'कोणता दिवस?',
+      ambiguous_amount: 'कोणती रक्कम बरोबर?',
+      nothing_understood: 'काही समजलं नाही. पुन्हा बोला.',
+    },
+  },
+};
+
+function spokenEntry(lang, entry) {
+  const table = SPOKEN[lang] || SPOKEN.en;
+  const amount = amountInWords(lang, entry.amount);
+  const name = String(entry.partyName || '').trim();
+  if (entry.kind === 'sale') return table.sale({ amount });
+  if (entry.kind === 'credit') return table.credit({ amount, name });
+  if (entry.kind === 'payment') return table.payment({ amount, name });
+  if (entry.kind === 'expense') {
+    return table.expense({ amount, category: categoryLabel(lang, entry.category) });
+  }
+  return table.unknown({ amount });
+}
+
+/** One or two short sentences, then "Save?" — never the raw screen text. */
+function spokenDraft(lang, entries) {
+  const table = SPOKEN[lang] || SPOKEN.en;
+  const parts = (entries || []).map((entry) => spokenEntry(lang, entry)).filter(Boolean);
+  if (!parts.length) return '';
+  return `${parts.join(', ')}. ${table.saveAsk}`;
+}
+
+function spokenSaved(lang, saved, balances = []) {
+  const table = SPOKEN[lang] || SPOKEN.en;
+  const lines = [table.saved];
+  const seen = new Set();
+  for (const entry of saved || []) {
+    if (!entry || !entry.customerId || seen.has(entry.customerId)) continue;
+    seen.add(entry.customerId);
+    const balance = (balances || []).find((row) => row && row.id === entry.customerId);
+    if (balance && Number(balance.outstanding) > 0) {
+      lines.push(
+        table.remaining({
+          name: balance.name,
+          amount: amountInWords(lang, balance.outstanding),
+        })
+      );
+    }
+  }
+  return lines.join(' ');
+}
+
+function spokenQuestion(lang, question) {
+  const table = (SPOKEN[lang] || SPOKEN.en).questions;
+  const key = question && question.key;
+  const params = (question && question.params) || {};
+  if (key === 'missing_amount') {
+    return params.bills ? table.missingSaleAmount : table.missing_amount;
+  }
+  if (key === 'missing_customer_name') {
+    return params.role === 'payment' ? table.missingPaymentName : table.missingCreditName;
+  }
+  if (key === 'similar_name') return table.similarName(params.name || '');
+  return table[key] || '';
+}
+
+/** One short sentence for an Ask answer, numbers spoken as words. */
+function spokenAnswer(lang, text) {
+  const devanagari = '०१२३४५६७८९';
+  const cleaned = String(text || '')
+    .replace(/₹/g, '')
+    .replace(/[०-९]/g, (digit) => String(devanagari.indexOf(digit)))
+    .trim();
+  if (!cleaned) return '';
+  const first = cleaned.match(/^[^.!?।]*[.!?।]?/);
+  let sentence = (first ? first[0] : cleaned).trim();
+  if (!sentence) return '';
+  sentence = sentence.replace(/\d[\d,]*(?:\.\d+)?/g, (match) =>
+    amountInWords(lang, Number(match.replace(/,/g, '')))
+  );
+  return sentence.slice(0, 160);
+}
+
 function formatMoney(amount) {
   const n = Number(amount) || 0;
   return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n)}`;
@@ -796,6 +1210,17 @@ function formatMoney(amount) {
 
 function formatNumber(amount) {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(amount) || 0);
+}
+
+/** Polite one-message reminder. Plain text only, never escapes or adds records. */
+function reminderMessage(lang, name, amount) {
+  const cleanName = String(name || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return t(lang, 'reminderText', {
+    name: cleanName || t(lang, 'customer'),
+    amount: formatMoney(amount),
+  });
 }
 
 function toDate(iso) {
@@ -852,6 +1277,13 @@ export {
   t,
   kindLabel,
   categoryLabel,
+  amountInWords,
+  spokenEntry,
+  spokenDraft,
+  spokenSaved,
+  spokenQuestion,
+  spokenAnswer,
+  reminderMessage,
   formatMoney,
   formatNumber,
   formatDate,

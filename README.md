@@ -10,7 +10,7 @@ A mobile-first bookkeeping app for small Indian shop owners. Speak or type in **
 docker compose up --build
 ```
 
-Open **http://localhost:3000**. No `.env`, API key or secret is required.
+Open **http://localhost:3000**. No `.env`, API key or secret is required. The optional Assistant voice also needs no key, but when it is on it sends short reply text to an online voice service; it can be switched off in Settings.
 
 - Data lives in the named Docker volume `hisab-data` and survives restarts.
 - Stop with `docker compose down`. Delete data with `docker compose down -v`.
@@ -23,7 +23,7 @@ npm start
 # open http://localhost:3000
 ```
 
-`npm run dev` restarts on file changes. `npm test` runs the parser, database, name-normalisation, Ask, friendly-error and spoken-command tests (36 tests at the time of this pass).
+`npm run dev` restarts on file changes. `npm test` runs the parser, database, name-normalisation, Ask, friendly-error, spoken-command and voice tests (65 tests at the time of this pass).
 
 ## What the app does
 
@@ -31,8 +31,8 @@ npm start
 - **Home:** a large **Tap and speak** mic, an **or type** link, and today's sales, udhaar to collect and expenses.
 - **Add/Speak:** browser speech recognition (`en-IN`, `hi-IN`, `mr-IN`) uses the language chosen at first launch or in Settings. There is no mid-speech language switching. A large text box also accepts typing or an external dictation tool such as Wispr Flow; its help panel explains what to do if you don't have that tool. Text is only parsed when you press **Send**. The screen is labelled **Speech engine: browser**. No Wispr API code or key is used.
 - **Confirmation card:** lists every understood row with type, amount, customer, category and date. Uncertain amounts are highlighted with **Did you mean?** chips. Voice-derived amounts are marked **Please check** because speech engines can turn `6000` into `1000`. Use **Edit what I heard** to correct the transcript. **Cancel** saves nothing. If one sentence contains two possible amounts, the card asks one short question and disables Save until you pick or type one.
-- **Spoken review commands:** on the confirmation card, tap **Speak a command** and say save, edit or cancel (English, Hindi or Hinglish). The same buttons remain available.
-- **Read aloud (optional):** Settings has a **Read entries aloud** toggle. When on, the browser speaks a short summary after saving. The choice is remembered on that device.
+- **Spoken review commands:** on the confirmation card, tap **Speak a command** and say save, edit or cancel (English, Hindi or Hinglish). The same buttons remain available. *(not browser-tested)*
+- **Assistant voice (on by default):** Settings has an **Assistant voice** toggle, remembered on that device. When it is on, the server sends the short spoken reply text to Microsoft's Edge read-aloud text-to-speech service to produce a natural voice. That text can include customer names and amounts; the service is **not an official public API** and can fail. The app does not store the text. If the service fails, is slow or is blocked, the reply is spoken by the browser's `speechSynthesis`; if no voice is available, the reply stays silent and only the text is shown. Turn the toggle off in Settings to keep all replies silent.
 - **Ask:** deterministic answers from saved records, with the transactions used listed underneath (date, type, customer, amount). It understands today, yesterday, parso, this week, last week, this month, last month, this year, `5 December`, `December 5`, `12/11/2026` and `5 tareekh`. If no records were used, it says so. A mic button lets you ask by voice. Labelled **Built-in answers** — no AI.
 - **Customers:** balances, ledger and a quick payment-received form.
 - **Reports:** Today / This week / This month, a **What stands out** insights block (best sales day, average sales per day, biggest expense category, new udhaar), a sales-and-expense trend, an expense donut chart with percentages, and udhaar to collect. Every transaction has **Edit** and **Delete**; Delete asks for confirmation. A 10-second **Undo** appears after saving.
@@ -78,6 +78,7 @@ If you set a key, the app can optionally clean the transcript before parsing and
 
 - Speech recognition comes from the browser's Web Speech API. Availability, accents, noise and accuracy are outside the app's control; real-microphone accuracy was not verified in QA. The recogniser language is fixed from the chosen UI language. Spoken review commands are unit-tested, but the live speech path was not exercised with a real microphone.
 - Offline speech is not supported by Web Speech; an internet connection is normally required.
+- The Assistant voice sends the short reply text (which can include customer names and amounts) from the server to Microsoft's Edge read-aloud service. That service is not an official public API, may be slow or unavailable, and receives the text; the app does not store it. Turn the voice off in Settings to keep replies silent, and the browser voice is the fallback.
 - Ask answers are deterministic rules, not a chatbot, and do not show charts.
 - No inventory/stock/GST invoicing, no HTTPS termination in the container and no backup system.
 - Single container: the in-memory login throttle resets on restart.
@@ -95,6 +96,7 @@ server/parser.js     English/Hindi/Marathi rule parser
 server/names.js      cross-script customer name identity
 server/llm.js        optional AI extraction and transcript cleanup
 server/ask.js        built-in answers and supporting transactions
+server/tts.js        natural voice service, cache and limits
 server/i18n.js       localized answer strings
 public/index.html    single-page shell
 public/js/app.js     screens and interaction
@@ -104,7 +106,7 @@ public/js/errors.mjs    friendly server-error message mapping
 public/js/api.js     API client
 public/js/i18n.js    UI strings for en/hi/mr
 public/css/styles.css
-tests/               parser, database, names, Ask, error and command tests
+tests/               parser, database, names, Ask, error, command and voice tests
 Dockerfile
 docker-compose.yml
 .env.example

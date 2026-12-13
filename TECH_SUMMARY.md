@@ -1,6 +1,6 @@
 # HisabSaathi — Verified Technical Summary
 
-Only facts verified during the 2026-11-30 QA pass and the 2026-12-12 finale-polish pass are recorded here. Docker was unavailable on 2026-12-12, so that pass ran with `node server/index.js` on port 3000; Docker files were not re-run.
+Only facts verified during the 2026-11-30 QA pass, the 2026-12-12 finale-polish pass and the 2026-12-13 voice/privacy pass are recorded here. Docker was unavailable on 2026-12-12, so that pass ran with `node server/index.js` on port 3000; Docker files were not re-run.
 
 ## 1. Languages and frameworks
 
@@ -28,8 +28,8 @@ That is well over the required ~300 lines of original code.
 - **Default: browser Web Speech API** (`SpeechRecognition` / `webkitSpeechRecognition`) with locales `en-IN`, `hi-IN`, `mr-IN`. The recogniser language is fixed from the language chosen at first launch or in Settings; there is deliberately no mid-speech switching. The UI says **Speech engine: browser**.
 - **External dictation tools such as Wispr Flow:** they type into the large text box on the Add/Speak screen. The app reads that box only on **Send**. No Wispr API, SDK, key or network call exists in the repository. The help panel explains what to do without Wispr Flow: use the browser mic or type.
 - **Optional AI transcript cleanup:** if `OPENAI_API_KEY` or `LLM_API_KEY` is set, voice-derived transcripts may be sent to an OpenAI-compatible chat endpoint for cleanup before parsing. It is labelled **AI transcript cleanup · {model}** and falls back to the original transcript on failure.
-- **Spoken review commands:** the confirmation card accepts save, edit and cancel in English, Hindi and Hinglish. Matching lives in `public/js/commands.mjs` and is covered by unit tests; the live microphone path was not exercised with a real mic in this pass.
-- **Optional read-back:** when the Settings toggle is on, a short summary is spoken with `window.speechSynthesis` after saving. Verified in the desktop browser by observing the spoken text; no cloud voice service is used.
+- **Spoken review commands:** the confirmation card accepts save, edit and cancel in English, Hindi and Hinglish. Matching lives in `public/js/commands.mjs` and is covered by unit tests; the live microphone path is **not browser-tested**.
+- **Assistant voice (on by default):** the server posts the short spoken reply text — which can include customer names and amounts — to Microsoft's Edge read-aloud text-to-speech service (`node-edge-tts`; voices `en-IN-NeerjaNeural`, `hi-IN-SwaraNeural`, `mr-IN-AarohiNeural`) and plays the returned MP3. This service needs no key, is **not an official public API** and can fail or time out. The app does not store the text; common phrases are kept only in an in-memory cache. On failure the browser's `window.speechSynthesis` speaks instead, and if no voice exists the reply is text-only. The Settings switch turns replies silent. Verified live: `/api/tts` returned valid `audio/mpeg` with the chosen Hindi and Marathi voices.
 - Text parsing really supports **English, Hinglish, Hindi (Devanagari) and Marathi (Devanagari)**. Real microphone recognition accuracy, accents, noise and offline behaviour were **NOT TESTED** in this environment.
 
 ## 3. How text becomes records
@@ -70,17 +70,18 @@ That is well over the required ~300 lines of original code.
 | Docker Hub | `node:22-bookworm-slim` base image | Build fails without network or cached image. Docker not re-run on 2026-12-12; files unchanged. |
 | npm registry | `npm ci` during image build | Build fails without network or cache. Not tested offline. |
 | Browser speech service (usually Google for Chrome) | Web Speech recognition | App reports denied/error/no-speech in the chosen language and offers the text box. Live permission and accuracy were not re-tested with a real microphone in this pass. |
+| Microsoft Edge read-aloud TTS (no key) | Natural voice for the short assistant replies | Only when Assistant voice is on. Failure, timeout or no network → browser `speechSynthesis`, then silent text only. Receives the short reply text (may include customer names and amounts); the app does not store it and the Settings switch turns replies silent. Not an official public API. |
 | OpenAI-compatible API (optional key) | Transcript cleanup / AI extraction | No key → built-in parser with Demo mode label. Key but failure → fallback with honest label. Live-key behaviour NOT TESTED. |
 | Wispr Flow (optional external tool) | Dictation into the text box | No integration code; if absent, use browser mic or typing. |
 
 ## 8. Feature status
 
 **Fully working (verified by running):**
-signup/login/logout, wrong-password rejection, scrypt hashes, two-user isolation, three-language UI, rule parsing of English/Hinglish/Hindi/Marathi and spoken number words, one-breath multi-transaction splitting, repeated-chunk collapse, half-sentence questions, ambiguous-amount questions, confirmation with no save before Save, Edit/Cancel, save/edit/delete/undo, idempotent retried saves, friendly network/server/validation messages, customer balances and ledger, Home numbers, Ask answers with supporting transactions and explicit calendar dates, daily/weekly/monthly reports, What-stands-out insights, donut chart, Close My Day snapshots, XLSX/CSV export, optional demo dataset with badges/banner/removal, Send-only dictation text box, 360 × 800 layout with no horizontal overflow, persistence across restarts. `npm test` passes 36 of 36 tests.
+signup/login/logout, wrong-password rejection, scrypt hashes, two-user isolation, three-language UI, rule parsing of English/Hinglish/Hindi/Marathi and spoken number words, one-breath multi-transaction splitting, repeated-chunk collapse, half-sentence questions, ambiguous-amount questions, confirmation with no save before Save, Edit/Cancel, save/edit/delete/undo, idempotent retried saves, friendly network/server/validation messages, customer balances and ledger, Home numbers, Ask answers with supporting transactions and explicit calendar dates, daily/weekly/monthly reports, What-stands-out insights, donut chart, Close My Day snapshots, XLSX/CSV export, optional demo dataset with badges/banner/removal, Send-only dictation text box, 360 × 800 layout with no horizontal overflow, persistence across restarts. `npm test` passes 65 of 65 tests.
 
 **Partly working:**
 - Voice: browser engine works only where mic permission is granted; the mic error paths and spoken command matcher are implemented and unit-tested, but real accuracy was NOT TESTED.
-- Read-back: the SpeechSynthesis path was observed in the desktop browser; voice availability and quality differ by OS/browser.
+- Read-back: the natural server voice was verified live; the browser `speechSynthesis` fallback and voice quality differ by OS/browser.
 - Close My Day: stores a summary snapshot only; it does not lock the day or file a report.
 
 **Not built:**
@@ -89,6 +90,7 @@ inventory/stock/GST invoicing, HTTPS termination in the container, backup system
 ## 9. Known limitations
 
 - Browser Web Speech accuracy is outside the app's control; noise, accents and offline use were NOT TESTED.
+- The Assistant voice sends the short reply text (names and amounts may be included) from the server to Microsoft's Edge read-aloud service. That service is not an official public API and can fail; the app does not store the text. Turning the voice off keeps replies silent, and the browser voice is the fallback.
 - The recogniser language is fixed from the UI language; Hinglish spoken while the app is in English is not auto-switched.
 - Ask is deterministic code, not a chatbot. It accepts the explicit date forms and relative periods covered by its tests; unexpected phrasing falls back to a question or a generic period.
 - The 360 × 800 layout was checked in headless Chrome (no horizontal overflow on Home, Reports, Ask and the entry sheet), not on a physical phone.
@@ -112,9 +114,9 @@ docker compose down      # stop; hisab-data volume keeps data
 docker compose down -v   # stop AND delete data
 ```
 
-First launch: choose English / हिंदी / मराठी, then sign up. Use **Tap and speak**, the dictation box plus **Send**, or type. Save only from the confirmation card. Settings has optional demo data load/remove and a read-aloud toggle.
+First launch: choose English / हिंदी / मराठी, then sign up. Use **Tap and speak**, the dictation box plus **Send**, or type. Save only from the confirmation card. Settings has optional demo data load/remove and the **Assistant voice** toggle (on by default; uses an online voice service and can be switched off for silence).
 
-In the 2026-12-12 pass the app was started with `node server/index.js` on port 3000, because Git and Docker were not installed. `npm test` passed 36 of 36 tests.
+In the 2026-12-12 pass the app was started with `node server/index.js` on port 3000, because Git and Docker were not installed. `npm test` passed 65 of 65 tests after the 2026-12-13 voice pass.
 
 ## 11. Pitch-deck evidence
 
@@ -123,7 +125,7 @@ In the 2026-12-12 pass the app was started with `node server/index.js` on port 3
 2. Rule parser handles English, Hinglish, Hindi and Marathi with Indian number words, one-breath mixed transactions, repeated chunks and ambiguous amounts.
 3. Ask answers with the transactions behind them, now including explicit dates; Reports adds a plain-language insights block.
 4. Close My Day gives a real end-of-day snapshot, and saves are idempotent so a double tap cannot duplicate a sale.
-5. Three complete locales across the whole UI, XLSX/CSV export, demo data and optional read-back add demo value.
+5. Three complete locales across the whole UI, XLSX/CSV export, demo data and the Assistant voice add demo value.
 
 **Five weakest points**
 1. Speech accuracy depends on Chrome/Web Speech and was not testable with a real mic here.

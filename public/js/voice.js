@@ -69,7 +69,7 @@ export function createRecognizer({
   onTranscript,
   onState,
   onEnd,
-  silenceMs = 4000,
+  silenceMs = 1800,
   noSpeechMs = 20000,
 } = {}) {
   if (!SpeechRecognition) {
@@ -78,7 +78,7 @@ export function createRecognizer({
   }
 
   const recognition = new SpeechRecognition();
-  recognition.lang = lang || 'en-IN';
+  recognition.lang = lang === 'mr-IN' ? 'hi-IN' : (lang || 'en-IN');
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
@@ -86,12 +86,13 @@ export function createRecognizer({
   const MAX_RESTARTS = 1000;
   const RESTART_BASE_MS = 40;
   const RESTART_MAX_MS = 1500;
-  const FINISH_GRACE_MS = 1500;
+  const FINISH_GRACE_MS = 400;
 
   let finalText = '';
   let interimText = '';
   let ended = false;
   let manual = false;
+  let paused = false;
   let stopReason = 'manual';
   let running = false;
   let restarting = false;
@@ -99,6 +100,9 @@ export function createRecognizer({
   let watchdogTimer = null;
   let endTimer = null;
   let startedAt = Date.now();
+  let startCallAt = 0;
+  let onStartAt = 0;
+  let firstResultLogged = false;
   let lastSpeechAt = Date.now();
   let restarts = 0;
   let restartAttempts = 0;
@@ -233,7 +237,7 @@ export function createRecognizer({
     startedAt = Date.now();
     lastSpeechAt = Date.now();
     watchdogTimer = window.setInterval(() => {
-      if (ended || manual) return;
+      if (ended || manual || paused) return;
       const now = Date.now();
       if (hasSpeech()) {
         if (now - lastSpeechAt >= silenceMs) finish('silence');
@@ -254,6 +258,10 @@ export function createRecognizer({
     }
     running = true;
     restartAttempts = 0;
+    onStartAt = performance.now();
+    if (startCallAt) {
+      console.log(`[voice] start()->onstart: ${Math.round(onStartAt - startCallAt)}ms`);
+    }
     onState && onState('listening');
   };
 
@@ -264,6 +272,10 @@ export function createRecognizer({
 
   recognition.onresult = (event) => {
     if (ended) return;
+    if (!firstResultLogged && onStartAt) {
+      firstResultLogged = true;
+      console.log(`[voice] onstart->firstResult: ${Math.round(performance.now() - onStartAt)}ms`);
+    }
 
     const finalChunks = [];
     interimText = '';
@@ -292,6 +304,7 @@ export function createRecognizer({
 
   recognition.onerror = (event) => {
     if (ended) return;
+    if (paused) return;
     const code = event && event.error;
 
     if (code === 'aborted') {
@@ -334,6 +347,9 @@ export function createRecognizer({
     running = false;
     if (ended) return;
 
+    // Stopped only so the assistant can speak; resume() restarts the engine.
+    if (paused) return;
+
     if (manual) {
       emitEnd(stopReason);
       return;
@@ -349,9 +365,10 @@ export function createRecognizer({
     start() {
       if (ended || running) return;
       try {
+        startCallAt = performance.now();
+        firstResultLogged = false;
         recognition.start();
         watch();
-        onState && onState('listening');
       } catch (err) {
         const denied =
           err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
@@ -360,6 +377,30 @@ export function createRecognizer({
     },
     stop(reason = 'manual') {
       finish(reason);
+    },
+    /** Stop the engine for a moment without ending the dictation session. */
+    pause() {
+      if (ended || paused) return;
+      paused = true;
+      clearRestartTimer();
+      stopWatchdog();
+      stopEngine();
+      onState && onState('paused');
+    },
+    /** Start listening again exactly where the transcript was left. */
+    resume() {
+      if (ended || !paused) return;
+      paused = false;
+      startedAt = Date.now();
+      lastSpeechAt = Date.now();
+      if (running) return;
+      try {
+        startCallAt = performance.now();
+        recognition.start();
+        watch();
+      } catch {
+        restart();
+      }
     },
     destroy() {
       ended = true;

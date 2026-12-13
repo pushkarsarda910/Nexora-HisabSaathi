@@ -7,6 +7,8 @@ const {
   DB_PATH,
   getCustomers,
   getCustomer,
+  deleteCustomer,
+  setCustomerCreditLimit,
   customerBalances,
   customerLedger,
   customerDetail,
@@ -29,6 +31,7 @@ const {
 const auth = require('./auth');
 const parser = require('./parser');
 const llm = require('./llm');
+const tts = require('./tts');
 const { answerQuestion, transactionsFor } = require('./ask');
 
 const app = express();
@@ -52,6 +55,7 @@ app.use((req, res, next) => {
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
+      "media-src 'self' blob:",
       "connect-src 'self'",
       "font-src 'self'",
       "manifest-src 'self'",
@@ -148,6 +152,33 @@ app.get('/api/config', (req, res) => {
     version: VERSION,
     categories: parser.CATEGORY_KEYS,
   });
+});
+
+/**
+ * Natural voice for the assistant. Text is never logged. Repeated phrases are
+ * served from a small in-memory cache; users get 60 phrases a minute.
+ */
+app.post('/api/tts', auth.requireAuth, async (req, res) => {
+  const body = req.body || {};
+  const text = tts.normalizeText(body.text);
+  const lang = validLang(body.lang, req.user.lang);
+  if (!text) return res.status(400).json({ error: 'empty_text' });
+  if (text.length > tts.MAX_TEXT) return res.status(400).json({ error: 'text_too_long' });
+  if (!tts.allowed(req.user.id)) return res.status(429).json({ error: 'rate_limited' });
+
+  try {
+    const result = await tts.speak(text, lang);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', String(result.audio.length));
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-TTS-Voice', result.voice);
+    res.setHeader('X-TTS-Cached', result.cached ? '1' : '0');
+    return res.end(result.audio);
+  } catch (err) {
+    // The message never contains the phrase; only the failure code is logged.
+    console.warn('[tts] unavailable:', (err && err.code) || 'error');
+    return res.status(503).json({ error: 'tts_unavailable' });
+  }
 });
 
 app.post('/api/auth/signup', (req, res) => {
@@ -587,6 +618,26 @@ app.get('/api/customers/:id', auth.requireAuth, (req, res) => {
   return res.json({ customer: detail });
 });
 
+app.patch('/api/customers/:id/limit', auth.requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'invalid_id' });
+  const { creditLimit } = req.body || {};
+  const updated = setCustomerCreditLimit(req.user.id, id, creditLimit);
+  if (!updated) return res.status(404).json({ error: 'not_found' });
+  return res.json({
+    id: updated.id,
+    creditLimit: updated.credit_limit_paise ? updated.credit_limit_paise / 100 : null,
+  });
+});
+
+app.delete('/api/customers/:id', auth.requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'invalid_id' });
+  const deleted = deleteCustomer(req.user.id, id);
+  if (!deleted) return res.status(404).json({ error: 'not_found' });
+  return res.json({ ok: true });
+});
+
 app.post('/api/customers/:id/payments', auth.requireAuth, (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'invalid_id' });
@@ -845,6 +896,95 @@ app.post('/api/ask', auth.requireAuth, (req, res) => {
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'not_found' });
+});
+
+app.get('/api/shop-profile', auth.requireAuth, (req, res) => {
+  res.json({ profile: getShopProfile(req.user.id) });
+});
+
+app.put('/api/shop-profile', auth.requireAuth, (req, res) => {
+  const { shopName, phone, address, footerText } = req.body || {};
+  const profile = upsertShopProfile(req.user.id, {
+    shopName,
+    phone,
+    address,
+    footerText,
+  });
+  res.json({ profile });
+});
+
+app.post('/api/bills/draft', auth.requireAuth, (req, res) => {
+  const { text } = req.body || {};
+  if (!text || typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'empty_text' });
+  }
+  const draft = parseBillText(text);
+  return res.json({ draft });
+});
+
+app.get('/api/bills', auth.requireAuth, (req, res) => {
+  const limit = req.query.limit ? Number(req.query.limit) : 50;
+  res.json({ bills: listBills(req.user.id, { limit }) });
+});
+
+app.get('/api/bills/:id', auth.requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'invalid_bill_id' });
+  }
+  const bill = getBill(req.user.id, id);
+  if (!bill) return res.status(404).json({ error: 'not_found' });
+  return res.json({ bill });
+});
+
+app.post('/api/bills', auth.requireAuth, (req, res) => {
+  const {
+    customerName = null,
+    items = [],
+    totalPaise,
+    paidPaise = 0,
+    localDate,
+    rawText = null,
+    requestKey = null,
+  } = req.body || {};
+
+  const occurredOn = parser.isValidDate(localDate) ? localDate : parser.todayIso();
+  if (!Number.isFinite(Number(totalPaise)) || Number(totalPaise) <= 0) {
+    return res.status(400).json({ error: 'invalid_total' });
+  }
+  if (!Array.isArray(items)) {
+    return res.status(400).json({ error: 'invalid_items' });
+  }
+
+  try {
+    const result = saveBill(req.user.id, {
+      customerName,
+      items,
+      totalPaise: Math.round(Number(totalPaise)),
+      paidPaise: Math.round(Number(paidPaise || 0)),
+      occurredOn,
+      rawText,
+      requestKey,
+    });
+    return res.status(result.duplicate ? 200 : 201).json(result);
+  } catch (err) {
+    if (err.message === 'invalid_total' || err.message === 'invalid_paid' || err.message === 'credit_requires_customer') {
+      return res.status(400).json({ error: err.message });
+    }
+    throw err;
+  }
+});
+
+app.post('/api/bills/:id/void', auth.requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'invalid_bill_id' });
+  }
+  const result = voidBill(req.user.id, id);
+  if (result.status === 'not_found') {
+    return res.status(404).json({ error: 'not_found' });
+  }
+  return res.json(result);
 });
 
 app.use(
