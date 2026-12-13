@@ -35,6 +35,7 @@ const tts = require('./tts');
 const { answerQuestion, transactionsFor } = require('./ask');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const VERSION = '1.0.0';
