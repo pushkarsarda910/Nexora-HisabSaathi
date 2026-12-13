@@ -63,6 +63,9 @@ function normalizeName(name) {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, '')
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/aa/g, 'a')
     .replace(/\s+/g, ' ')
     .trim();
 }
